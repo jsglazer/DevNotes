@@ -104,7 +104,7 @@ struct ContentView: View {
             }
             .frame(minWidth: 640, minHeight: 420)
         }
-        .preferredColorScheme(model.theme.colorScheme)
+        .preferredColorScheme(model.windowColorScheme)
         .tint(dsTheme.surface(.accent))
     }
     #else
@@ -211,7 +211,7 @@ struct ContentView: View {
                     Task { await model.resolveConflict(conflict.id, mergedBody: mergedBody) }
                 }
             }
-            .preferredColorScheme(model.theme.colorScheme)
+            .preferredColorScheme(model.windowColorScheme)
             .tint(dsTheme.surface(.accent))
     }
 
@@ -266,7 +266,7 @@ struct ContentView: View {
                 Task { await model.resolveConflict(conflict.id, mergedBody: mergedBody) }
             }
         }
-        .preferredColorScheme(model.theme.colorScheme)
+        .preferredColorScheme(model.windowColorScheme)
         .tint(dsTheme.surface(.accent))
     }
     #endif

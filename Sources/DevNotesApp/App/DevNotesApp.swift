@@ -40,7 +40,7 @@ struct DevNotesApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView(model: model)
-                .devStyle(model.style)
+                .devStyle(model.style, requested: model.theme.dsAppearance)
                 .environment(model.style)
         }
         #if os(macOS)
@@ -52,7 +52,7 @@ struct DevNotesApp: App {
         #if os(macOS)
         Settings {
             SettingsView(model: model)
-                .devStyle(model.style)
+                .devStyle(model.style, requested: model.theme.dsAppearance)
                 .environment(model.style)
         }
         #endif

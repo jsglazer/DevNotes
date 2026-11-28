@@ -131,7 +131,11 @@ struct SettingsView: View {
                 .pickerStyle(.segmented)
             }
 
-            StyleSettingsSection(model: model)
+            DSStyleSettingsSection(
+                store: model.style,
+                appName: "DevNotes",
+                systemHint: "DevStyle's built-in profiles, one for light and one for dark appearance. The Theme setting above picks which one shows; View ▸ Style Profile (macOS) shows one profile in both."
+            )
 
             Section("Editor") {
                 Toggle("Wrap text", isOn: $model.wrapText)

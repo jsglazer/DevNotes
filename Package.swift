@@ -18,7 +18,7 @@ let package = Package(
     dependencies: [
         // Shared look for all my apps (https://github.com/jsglazer/devstyle): only the OS shell
         // uses it; DevNotesCore stays free of it.
-        .package(url: "https://github.com/jsglazer/devstyle", exact: "1.0.3")
+        .package(url: "https://github.com/jsglazer/devstyle", exact: "1.0.5")
     ],
     targets: [
         // MARK: - Pure core (no AppKit / UIKit / SwiftUI / CloudKit, no file/network I/O)
