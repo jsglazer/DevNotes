@@ -82,3 +82,14 @@ func temporaryFolder() throws -> URL {
     try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
     return url
 }
+
+/// True when `id` is gone from `repo`. (A plain function rather than `#expect(throws:)`: the Swift 6.0
+/// toolchain CI uses rejects that macro's closure inside a `@MainActor` suite.)
+func isMissing(_ repo: InMemoryNoteRepository, _ id: String) async -> Bool {
+    do {
+        _ = try await repo.load(NoteID(id))
+        return false
+    } catch {
+        return (error as? RepositoryError) == .notFound(NoteID(id))
+    }
+}

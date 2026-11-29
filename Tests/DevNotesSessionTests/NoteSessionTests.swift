@@ -36,7 +36,7 @@ struct NoteSessionTests {
         session.editor.text = "Alpha edited"
         await session.flushPendingSave()
         #expect(try await repo.load(NoteID("a.md")).body == "Alpha edited")
-        await #expect(throws: RepositoryError.notFound(NoteID("b.md"))) { try await repo.load(NoteID("b.md")) }
+        #expect(await isMissing(repo, "b.md"))
     }
 
     @Test("A slower select that finishes after a newer one gives way")
@@ -241,7 +241,7 @@ struct NoteSessionTests {
 
         session.editor.text = "   \n"
         await session.select(NoteID("b.md"))
-        await #expect(throws: RepositoryError.notFound(NoteID("a.md"))) { try await repo.load(NoteID("a.md")) }
+        #expect(await isMissing(repo, "a.md"))
         #expect(deleted == [NoteID("a.md")])
         #expect(session.editor.text == "Bravo")
     }
@@ -253,7 +253,7 @@ struct NoteSessionTests {
         session.editor.text = "Alpha edit"
         await session.delete(NoteID("a.md"))
         try? await Task.sleep(for: .milliseconds(80))
-        await #expect(throws: RepositoryError.notFound(NoteID("a.md"))) { try await repo.load(NoteID("a.md")) }
+        #expect(await isMissing(repo, "a.md"))
         #expect(session.selectedID == nil)
     }
 }
