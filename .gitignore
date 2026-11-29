@@ -1,0 +1,16 @@
+NewBuild/
+.DS_Store
+CLAUDE.md
+GEMINI.md
+
+# Swift / SwiftPM build artifacts
+.build/
+.swiftpm/
+DerivedData/
+
+# MakeDMG build log
+build_log.txt
+
+# Xcode per-user state
+xcuserdata/
+*.xcuserstate
