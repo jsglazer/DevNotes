@@ -21,9 +21,10 @@ jobs:
       - name: Install SwiftLint
         run: brew install swiftlint
 
+      # Gates the build: any SwiftLint error fails CI. Warnings are reported but don't fail it
+      # (several long-standing function/file-length warnings remain).
       - name: Lint
-        run: swiftlint lint --strict
-        continue-on-error: true
+        run: swiftlint lint
 
       - name: Build
         run: swift build

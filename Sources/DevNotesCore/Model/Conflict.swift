@@ -22,12 +22,29 @@ public struct ConflictRecord: Equatable, Sendable, Identifiable, Codable {
     public var base: NoteVersion?
     public var mine: NoteVersion
     public var theirs: NoteVersion
+    /// Identifies the one on-disk conflict version `theirs` was read from (an iCloud
+    /// `NSFileVersion`), so resolving marks exactly that version resolved and leaves any other
+    /// unresolved versions to be merged next. `nil` for a conflict DevNotes detected itself (the
+    /// file changed on disk under an unsaved edit), which has no file version behind it.
+    public var versionToken: String?
+    /// How many further unresolved versions of this note are waiting after this one (three or more
+    /// devices edited it offline). They are merged one at a time, each onto the previous result.
+    public var remainingVersions: Int?
 
-    public init(id: NoteID, base: NoteVersion?, mine: NoteVersion, theirs: NoteVersion) {
+    public init(
+        id: NoteID,
+        base: NoteVersion?,
+        mine: NoteVersion,
+        theirs: NoteVersion,
+        versionToken: String? = nil,
+        remainingVersions: Int? = nil
+    ) {
         self.id = id
         self.base = base
         self.mine = mine
         self.theirs = theirs
+        self.versionToken = versionToken
+        self.remainingVersions = remainingVersions
     }
 }
 
@@ -69,5 +86,40 @@ public struct ConflictQueue: Equatable, Sendable {
     public mutating func resolveCurrent() -> ConflictRecord? {
         guard pending.isEmpty == false else { return nil }
         return pending.removeFirst()
+    }
+}
+
+/// One unresolved on-disk conflict version of a note, reduced to what the merge order needs.
+public struct ConflictVersionInfo: Equatable, Sendable {
+    public var token: String
+    public var modifiedAt: Date
+
+    public init(token: String, modifiedAt: Date) {
+        self.token = token
+        self.modifiedAt = modifiedAt
+    }
+}
+
+/// The order in which several conflicting versions of one note are merged. With three or more
+/// devices, iCloud can record more than one conflict version; each is surfaced in turn, oldest
+/// first, and merged onto the result of the previous merge, so none is discarded unseen.
+public enum ConflictVersionPlan {
+    /// The version to merge next and how many are still waiting after it, or nil when none are.
+    public static func next(of versions: [ConflictVersionInfo]) -> (version: ConflictVersionInfo, remaining: Int)? {
+        let ordered = versions.sorted { ($0.modifiedAt, $0.token) < ($1.modifiedAt, $1.token) }
+        guard let first = ordered.first else { return nil }
+        return (first, ordered.count - 1)
+    }
+
+    /// The tokens to mark resolved after the user merged `token`: exactly that one version. A nil
+    /// token (a conflict DevNotes detected itself, with no file version behind it) resolves none.
+    public static func tokensToResolve(after token: String?, among versions: [ConflictVersionInfo]) -> Set<String> {
+        guard let token else { return [] }
+        return Set(versions.map(\.token).filter { $0 == token })
+    }
+
+    /// Old versions may be deleted from the version store only once none is left unresolved.
+    public static func mayRemoveStoredVersions(unresolvedRemaining: Int) -> Bool {
+        unresolvedRemaining == 0
     }
 }

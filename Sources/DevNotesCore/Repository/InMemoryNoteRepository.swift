@@ -28,11 +28,25 @@ public actor InMemoryNoteRepository: NoteRepository, SyncService {
     }
 
     public func save(_ note: Note) async throws {
+        if let saveError { throw saveError }
+        notes[note.id] = note
+    }
+
+    public func save(_ note: Note, ifCurrentBodyIs expectedBody: String?) async throws {
+        if let expectedBody, let current = notes[note.id], current.body != expectedBody {
+            throw RepositoryError.changedOnDisk(note.id, current: current.body)
+        }
+        if let saveError { throw saveError }
         notes[note.id] = note
     }
 
     public func delete(_ id: NoteID) async throws {
         guard notes.removeValue(forKey: id) != nil else { throw RepositoryError.notFound(id) }
+    }
+
+    public func listing() async throws -> NoteListing {
+        if let listingError { throw RepositoryError.listingFailed(listingError) }
+        return NoteListing(summaries: try await summaries(), pendingIDs: pendingIDs)
     }
 
     // MARK: SyncService
@@ -61,5 +75,23 @@ public actor InMemoryNoteRepository: NoteRepository, SyncService {
 
     public func setStatus(_ status: SyncStatus) {
         currentStatus = status
+    }
+
+    /// When set, `listing()` throws, as a folder that can't be read would.
+    private var listingError: String?
+    /// IDs `listing()` reports as present but not yet readable (not downloaded).
+    private var pendingIDs: Set<String> = []
+    /// Fails `save` with this error, as a full disk or a sandbox denial would.
+    private var saveError: RepositoryError?
+
+    public func failListing(_ message: String?) { listingError = message }
+    public func setPending(_ ids: Set<String>) { pendingIDs = ids }
+    public func failSaves(_ error: RepositoryError?) { saveError = error }
+
+    /// Changes a note behind the app's back, as another device's synced edit would.
+    public func simulateRemoteEdit(_ id: NoteID, body: String) {
+        guard var note = notes[id] else { return }
+        note.body = body
+        notes[id] = note
     }
 }

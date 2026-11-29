@@ -97,13 +97,21 @@ public enum SearchEngine {
     }
 
     /// Filters note summaries to those whose title or body matches. Order is preserved, so a
-    /// pre-sorted (modified-date) list stays sorted.
+    /// pre-sorted (modified-date) list stays sorted. The query is compiled once for the whole list
+    /// (it used to be compiled twice per note, on every sidebar redraw).
     public static func filter(_ summaries: [NoteSummary], query: String, options: SearchOptions) -> [NoteSummary] {
         guard query.isEmpty == false else { return summaries }
-        return summaries.filter { summary in
-            matches(summary.title, query: query, options: options)
-                || matches(summary.body, query: query, options: options)
-        }
+        guard let compiled = CompiledQuery(query: query, options: options) else { return [] }
+        return summaries.filter { compiled.matches($0.title) || compiled.matches($0.body) }
+    }
+
+    /// `occurrences` with an already-compiled query, so a list of results compiles it once.
+    public static func occurrences(
+        in body: String,
+        compiled: CompiledQuery,
+        snippetRadius: Int = 40
+    ) -> [SearchOccurrence] {
+        occurrences(in: body, ranges: compiled.ranges(in: body), snippetRadius: snippetRadius)
     }
 
     /// Every match of `query` in `body`, in document order, with the 1-based line it falls on and a
@@ -115,7 +123,10 @@ public enum SearchEngine {
         options: SearchOptions,
         snippetRadius: Int = 40
     ) -> [SearchOccurrence] {
-        let ranges = matchRanges(body, query: query, options: options)
+        occurrences(in: body, ranges: matchRanges(body, query: query, options: options), snippetRadius: snippetRadius)
+    }
+
+    private static func occurrences(in body: String, ranges: [TextSelection], snippetRadius: Int) -> [SearchOccurrence] {
         guard ranges.isEmpty == false else { return [] }
         let model = TextModel(body)
         let ns = body as NSString
@@ -147,6 +158,36 @@ public enum SearchEngine {
         if start > 0 { snippet = "…" + snippet }
         if end < ns.length { snippet += "…" }
         return snippet
+    }
+}
+
+/// A query compiled once into its regular expression, for running the same search over many
+/// notes. `nil` from the initializer means the query is empty or an invalid regex.
+public struct CompiledQuery: @unchecked Sendable {
+    // NSRegularExpression is immutable and documented thread-safe, hence `@unchecked Sendable`.
+    private let regex: NSRegularExpression
+    public let query: String
+    public let options: SearchOptions
+
+    public init?(query: String, options: SearchOptions) {
+        guard let regex = SearchEngine.makeRegex(query: query, options: options) else { return nil }
+        self.regex = regex
+        self.query = query
+        self.options = options
+    }
+
+    public func matches(_ text: String) -> Bool {
+        regex.firstMatch(in: text, options: [], range: NSRange(location: 0, length: (text as NSString).length)) != nil
+    }
+
+    public func ranges(in text: String) -> [TextSelection] {
+        var ranges: [TextSelection] = []
+        let full = NSRange(location: 0, length: (text as NSString).length)
+        regex.enumerateMatches(in: text, options: [], range: full) { match, _, _ in
+            guard let match, match.range.location != NSNotFound else { return }
+            ranges.append(TextSelection(location: match.range.location, length: match.range.length))
+        }
+        return ranges
     }
 }
 

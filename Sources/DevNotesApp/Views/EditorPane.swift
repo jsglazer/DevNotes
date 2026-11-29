@@ -82,8 +82,8 @@ struct EditorPane: View {
     }
 }
 
-/// The bottom counter strip: live word + line totals for the open note, mirroring the top outline
-/// toolbar's inset/divider layout. Counts come from the pure `TextStats`; this view holds no logic.
+/// The bottom strip: live word + line totals for the open note on the left, the app version in the
+/// lower-right corner. Counts come from the pure `TextStats`; this view holds no logic.
 private struct EditorStatusBar: View {
     var text: String
     @Environment(\.dsTheme) private var dsTheme
@@ -91,11 +91,11 @@ private struct EditorStatusBar: View {
     var body: some View {
         let stats = DevNotesCore.TextStats(text)
         HStack(spacing: 14) {
-            // App version, bottom-left (moved here from the top bar / window toolbar).
-            Text(AppVersion.display)
-            Spacer()
             Text("\(stats.words) \(stats.words == 1 ? "word" : "words")")
             Text("\(stats.lines) \(stats.lines == 1 ? "line" : "lines")")
+            Spacer()
+            // App version, lower-right corner.
+            Text(AppVersion.display)
         }
         .font(.caption.monospacedDigit())
         .foregroundStyle(dsTheme.surface(.muted))

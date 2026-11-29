@@ -1,4 +1,5 @@
 import DevNotesCore
+import DevNotesSession
 import DevStyleKit
 import SwiftUI
 
@@ -29,12 +30,36 @@ struct ContentView: View {
                 if phase == .active {
                     model.refreshFromCloud()
                 } else {
-                    // Losing foreground: persist the caret position so "Where I left off" works
-                    // across a relaunch, not only across a note switch, and push any settings change
-                    // still sitting out its upload debounce.
+                    // Losing foreground: write the note edit still waiting out its save debounce (an
+                    // iOS swipe-kill used to lose it), persist the caret position so "Where I left
+                    // off" works across a relaunch, and push any settings change still sitting out
+                    // its upload debounce.
+                    #if os(iOS)
+                    // Ask for background time so the write finishes after the app is backgrounded.
+                    let backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Save note")
+                    Task {
+                        await model.flushPendingSave()
+                        UIApplication.shared.endBackgroundTask(backgroundTask)
+                    }
+                    #else
+                    Task { await model.flushPendingSave() }
+                    #endif
                     model.rememberCurrentCaret()
                     model.flushPendingCloudWrites()
                 }
+            }
+            // Saves, deletes, exports and opens that failed — they used to fail silently.
+            .alert(
+                model.alert?.title ?? "",
+                isPresented: Binding(
+                    get: { model.alert != nil },
+                    set: { if $0 == false { model.alert = nil } }
+                ),
+                presenting: model.alert
+            ) { _ in
+                Button("OK", role: .cancel) { model.alert = nil }
+            } message: { alert in
+                Text(alert.message)
             }
             // Both this device and another changed the synced settings since they were last in
             // agreement — there's no correct automatic answer, so the user picks the winner and it's
@@ -100,7 +125,7 @@ struct ContentView: View {
         }
         .sheet(item: firstConflict) { conflict in
             MergeView(conflict: conflict, filePath: model.fullPath(for: conflict.id) ?? conflict.id.rawValue) { mergedBody in
-                Task { await model.resolveConflict(conflict.id, mergedBody: mergedBody) }
+                Task { await model.resolveConflict(conflict, mergedBody: mergedBody) }
             }
             .frame(minWidth: 640, minHeight: 420)
         }
@@ -208,7 +233,7 @@ struct ContentView: View {
             }
             .sheet(item: firstConflict) { conflict in
                 MergeView(conflict: conflict, filePath: model.fullPath(for: conflict.id) ?? conflict.id.rawValue) { mergedBody in
-                    Task { await model.resolveConflict(conflict.id, mergedBody: mergedBody) }
+                    Task { await model.resolveConflict(conflict, mergedBody: mergedBody) }
                 }
             }
             .preferredColorScheme(model.windowColorScheme)
@@ -263,7 +288,7 @@ struct ContentView: View {
         }
         .sheet(item: firstConflict) { conflict in
             MergeView(conflict: conflict, filePath: model.fullPath(for: conflict.id) ?? conflict.id.rawValue) { mergedBody in
-                Task { await model.resolveConflict(conflict.id, mergedBody: mergedBody) }
+                Task { await model.resolveConflict(conflict, mergedBody: mergedBody) }
             }
         }
         .preferredColorScheme(model.windowColorScheme)

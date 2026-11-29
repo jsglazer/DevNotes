@@ -15,19 +15,29 @@ struct MergeView: View {
     var filePath: String
     var onResolve: (String) -> Void
 
-    private let engine = DiffMergeEngine()
+    /// The diff, computed once per conflict in `.task` (off the main actor) rather than inside
+    /// `body`, where every re-render re-ran the O(n·m) LCS on the main thread.
+    @State private var diff: MergeDiff?
 
     var body: some View {
         VStack(spacing: 0) {
             header
             Divider()
-            #if os(macOS)
-            sideBySide
-            #else
-            inline
-            #endif
+            if let diff, diff.id == conflict.mine.body.hashValue ^ conflict.theirs.body.hashValue {
+                #if os(macOS)
+                sideBySide(diff.rows)
+                #else
+                inline(diff.lines)
+                #endif
+            } else {
+                ProgressView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
             Divider()
             actions
+        }
+        .task(id: conflict) {
+            diff = await MergeDiff.compute(mine: conflict.mine.body, theirs: conflict.theirs.body)
         }
     }
 
@@ -42,15 +52,20 @@ struct MergeView: View {
             Text("Mine: \(conflict.mine.deviceName) · Theirs: \(conflict.theirs.deviceName)")
                 .font(.caption)
                 .foregroundStyle(dsTheme.surface(.muted))
+            // Three or more devices: each waiting version is merged in turn, onto this result.
+            if let remaining = conflict.remainingVersions, remaining > 0 {
+                Text("\(remaining) more conflicting \(remaining == 1 ? "version" : "versions") of this note will follow.")
+                    .font(.caption)
+                    .foregroundStyle(dsTheme.surface(.warning))
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(8)
     }
 
     #if os(macOS)
-    private var sideBySide: some View {
-        let rows = engine.sideBySide(mine: conflict.mine.body, theirs: conflict.theirs.body)
-        return ScrollView {
+    private func sideBySide(_ rows: [SideBySideRow]) -> some View {
+        ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                     HStack(alignment: .top, spacing: 0) {
@@ -106,9 +121,8 @@ struct MergeView: View {
     }
     #endif
 
-    private var inline: some View {
-        let lines = engine.inline(mine: conflict.mine.body, theirs: conflict.theirs.body)
-        return ScrollView {
+    private func inline(_ lines: [InlineLine]) -> some View {
+        ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                     Text(prefix(line.kind) + line.text)
@@ -145,5 +159,26 @@ struct MergeView: View {
             Spacer()
         }
         .padding(8)
+    }
+}
+
+/// Both diff layouts for one conflict, built together off the main actor.
+private struct MergeDiff: Sendable {
+    let id: Int
+    let rows: [SideBySideRow]
+    let lines: [InlineLine]
+
+    static func compute(mine: String, theirs: String) async -> MergeDiff {
+        await Task.detached(priority: .userInitiated) {
+            let engine = DiffMergeEngine()
+            #if os(macOS)
+            let rows = engine.sideBySide(mine: mine, theirs: theirs)
+            let lines: [InlineLine] = []
+            #else
+            let rows: [SideBySideRow] = []
+            let lines = engine.inline(mine: mine, theirs: theirs)
+            #endif
+            return MergeDiff(id: mine.hashValue ^ theirs.hashValue, rows: rows, lines: lines)
+        }.value
     }
 }

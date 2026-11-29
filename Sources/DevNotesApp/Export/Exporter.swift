@@ -7,7 +7,8 @@ import UniformTypeIdentifiers
 
 /// Exports the currently open note to disk via a save panel. Markdown and plain-text exports write
 /// the raw buffer; the PDF export renders the note through the same `StyleApplier` attributes the
-/// editor uses, so the printed page matches what the user sees.
+/// editor uses, so the printed page matches what the user sees. A write that fails is reported to
+/// the user (`AppModel.report`) — exports used to fail silently.
 @MainActor
 enum Exporter {
     static func exportMarkdown(model: AppModel) {
@@ -46,18 +47,21 @@ enum Exporter {
         page.addSubview(textView)
 
         let data = page.dataWithPDF(inside: page.bounds)
-        try? data.write(to: url)
+        do { try data.write(to: url) } catch { model.report("Couldn't Export PDF", error) }
     }
 
     /// Builds a full backup archive and asks the user where to save it, mirroring the Settings
-    /// window's "Create Backup…" button so the same action is reachable from the File menu. Failures
-    /// are swallowed like the other menu exports here — the Settings button is the place that
-    /// surfaces a backup error in an alert.
+    /// window's "Create Backup…" button so the same action is reachable from the File menu. A
+    /// failure to build or write it is reported to the user.
     static func exportBackup(model: AppModel) {
         Task {
-            guard let backup = try? await model.createBackup() else { return }
-            guard let url = savePanel(defaultName: "\(backup.name).zip", type: .zip) else { return }
-            try? backup.data.write(to: url)
+            do {
+                let backup = try await model.createBackup()
+                guard let url = savePanel(defaultName: "\(backup.name).zip", type: .zip) else { return }
+                try backup.data.write(to: url)
+            } catch {
+                model.report("Couldn't Create Backup", error)
+            }
         }
     }
 
@@ -67,7 +71,11 @@ enum Exporter {
         guard model.selectedID != nil,
               let url = savePanel(defaultName: fileName(model, ext: ext), type: type)
         else { return }
-        try? model.editor.text.data(using: .utf8)?.write(to: url, options: [.atomic])
+        do {
+            try Data(model.editor.text.utf8).write(to: url, options: [.atomic])
+        } catch {
+            model.report("Couldn't Export Note", error)
+        }
     }
 
     private static func savePanel(defaultName: String, type: UTType) -> URL? {

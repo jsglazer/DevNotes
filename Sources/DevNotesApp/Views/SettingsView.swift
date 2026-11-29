@@ -57,7 +57,11 @@ struct SettingsView: View {
 
     /// A colour override stored as hex: empty means "use the DevStyle profile's colour", which the
     /// picker then shows. Picking a colour stores it; "Use profile colour" clears it again.
-    private func overrideBinding(_ keyPath: ReferenceWritableKeyPath<AppModel, String>, token: String, appearance: DSAppearance) -> Binding<Color> {
+    private func overrideBinding(
+        _ keyPath: ReferenceWritableKeyPath<AppModel, String>,
+        token: String,
+        appearance: DSAppearance
+    ) -> Binding<Color> {
         Binding(
             get: { Color(hexString: model[keyPath: keyPath]) ?? model.style.theme(for: appearance).color(token) },
             set: { model[keyPath: keyPath] = $0.hexString }
@@ -134,7 +138,9 @@ struct SettingsView: View {
             DSStyleSettingsSection(
                 store: model.style,
                 appName: "DevNotes",
-                systemHint: "DevStyle's built-in profiles, one for light and one for dark appearance. The Theme setting above picks which one shows; View ▸ Style Profile (macOS) shows one profile in both."
+                systemHint:
+                    "DevStyle's built-in profiles, one for light and one for dark appearance. The Theme setting above "
+                    + "picks which one shows; View ▸ Style Profile (macOS) shows one profile in both."
             )
 
             Section("Editor") {
@@ -171,7 +177,10 @@ struct SettingsView: View {
                     overridePicker("Light theme colour", \.currentLineColorLight, token: "active-line", appearance: .light)
                     overridePicker("Dark theme colour", \.currentLineColorDark, token: "active-line", appearance: .dark)
                 }
-                Text("Paints a background band behind the line your caret is on. The colour comes from the style profile unless you pick your own.")
+                Text(LocalizedStringKey(
+                    "Paints a background band behind the line your caret is on. The colour comes from the style "
+                    + "profile unless you pick your own."
+                ))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -180,7 +189,10 @@ struct SettingsView: View {
             Section("Highlight Similar") {
                 overridePicker("Light theme colour", \.similarColorLight, token: "selection-match", appearance: .light)
                 overridePicker("Dark theme colour", \.similarColorDark, token: "selection-match", appearance: .dark)
-                Text("The background colour used by the toolbar's highlighter button to mark every occurrence of the selected text. It comes from the style profile unless you pick your own.")
+                Text(LocalizedStringKey(
+                    "The background colour used by the toolbar's highlighter button to mark every occurrence of the "
+                    + "selected text. It comes from the style profile unless you pick your own."
+                ))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -198,7 +210,11 @@ struct SettingsView: View {
 
             Section("Backup") {
                 Button("Create Backup…") { createBackup() }
-                Text("Saves a zip of all notes, named with the current date and time — you choose where. It unzips to a folder of the same name, with each note filed under its title and a `_manifest.txt` mapping those back to their original file names.")
+                Text(LocalizedStringKey(
+                    "Saves a zip of all notes, named with the current date and time — you choose where. It unzips to "
+                    + "a folder of the same name, with each note filed under its title and a `_manifest.txt` mapping "
+                    + "those back to their original file names."
+                ))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -214,7 +230,10 @@ struct SettingsView: View {
                 Text("Preview: \(dateTimePreview)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                Text("Inserted at the caret by the Insert Date & Time shortcut. Uses DateFormatter patterns (yyyy=year, MM=month, dd=day, HH=hour, mm=minute, ss=second).")
+                Text(LocalizedStringKey(
+                    "Inserted at the caret by the Insert Date & Time shortcut. Uses DateFormatter patterns "
+                    + "(yyyy=year, MM=month, dd=day, HH=hour, mm=minute, ss=second)."
+                ))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -304,11 +323,13 @@ struct SettingsView: View {
     private var shortcutsTab: some View {
         Form {
             Section("Keyboard Shortcuts") {
+                // The real path: on the sandboxed Mac app `~` is the app's container, so the old
+                // `~/.config/devnotes/keymap.json` text sent people to a file the app never reads.
                 Text(
-                    "Every bindable function and its current shortcut. Edit them in "
-                        + "`~/.config/devnotes/keymap.json` (created on first launch); changes take effect "
-                        + "next launch."
+                    "Every bindable function and its current shortcut. Edit them in \(KeymapStore.displayPath) "
+                        + "(created on first launch); changes take effect next launch."
                 )
+                    .textSelection(.enabled)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

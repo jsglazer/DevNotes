@@ -12,6 +12,9 @@ let package = Package(
     products: [
         // Platform-agnostic domain logic. The whole headless test suite runs against this.
         .library(name: "DevNotesCore", targets: ["DevNotesCore"]),
+        // The note data path (open/save/conflicts, the file store, the editor model): Foundation
+        // only, no UI, so it's testable. The app shell links it.
+        .library(name: "DevNotesSession", targets: ["DevNotesSession"]),
         // The OS shell (SwiftUI + TextKit 2 + CloudKit). Not part of the headless gate.
         .executable(name: "DevNotesApp", targets: ["DevNotesApp"])
     ],
@@ -29,11 +32,21 @@ let package = Package(
             ]
         ),
 
+        // MARK: - Note session (Foundation + Observation; file I/O, no AppKit / UIKit / SwiftUI)
+        .target(
+            name: "DevNotesSession",
+            dependencies: ["DevNotesCore"],
+            swiftSettings: [
+                .swiftLanguageMode(.v6)
+            ]
+        ),
+
         // MARK: - OS shell
         .executableTarget(
             name: "DevNotesApp",
             dependencies: [
                 "DevNotesCore",
+                "DevNotesSession",
                 .product(name: "DevStyleKit", package: "devstyle")
             ],
             resources: [
@@ -48,6 +61,15 @@ let package = Package(
         .testTarget(
             name: "DevNotesCoreTests",
             dependencies: ["DevNotesCore"],
+            swiftSettings: [
+                .swiftLanguageMode(.v6)
+            ]
+        ),
+
+        // MARK: - Note-session tests (save/select/conflict paths, file store on a temp folder)
+        .testTarget(
+            name: "DevNotesSessionTests",
+            dependencies: ["DevNotesSession", "DevNotesCore"],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]

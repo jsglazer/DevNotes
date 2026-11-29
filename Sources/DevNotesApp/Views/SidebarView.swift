@@ -156,8 +156,10 @@ struct SidebarView: View {
         .buttonStyle(.plain)
     }
 
+    /// Uses the query the model compiled once for this search (it was compiled again per row).
     private func occurrences(for summary: NoteSummary) -> [SearchOccurrence] {
-        SearchEngine.occurrences(in: summary.body, query: model.searchQuery, options: model.searchOptions)
+        guard let compiled = model.compiledSearch else { return [] }
+        return SearchEngine.occurrences(in: summary.body, compiled: compiled)
     }
 
     /// Opens `id` (if not already open) and jumps the caret to this specific occurrence — the note

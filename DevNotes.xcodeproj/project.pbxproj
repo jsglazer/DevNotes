@@ -15,22 +15,23 @@
 		147F709163E00B1D0A7C2770 /* KeymapStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A7BBDD437765DB3570F6214 /* KeymapStore.swift */; };
 		1BC0C488410987031B3A911C /* EditorTextView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FD955216D44C4AF61765C73 /* EditorTextView.swift */; };
 		1D4A6E713C54398CF9F94955 /* LineCounting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 603620CF690FA839BF9FA31E /* LineCounting.swift */; };
-		1F9515B7D040E76C0EBDB02F /* CloudKitSyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D05BDA9F5F7B3A8E23672923 /* CloudKitSyncService.swift */; };
 		24A8DD2CBDE0E51E9540D0FD /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 966D8EE4084AE8B2A77F02E7 /* ContentView.swift */; };
 		25EBEFC2B6FEAA8D6E1833E8 /* OutlinePanelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92D6397BC3DAC6FFC5150C0E /* OutlinePanelView.swift */; };
 		28B4CC099FC6294C920A6FDA /* SidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07E21273C76AF127D488862A /* SidebarView.swift */; };
+		30C7160FE8D0F4338F96F949 /* DevStyleKit in Frameworks */ = {isa = PBXBuildFile; productRef = EC1D2E75F9EDD0150302CC90 /* DevStyleKit */; };
 		35D096337F96DB28B3CA0944 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78AFA6F523DB880932AA9022 /* SettingsView.swift */; };
 		37F78C743F15704ADFC2BC1C /* EditorPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = E34663D339352B81822546F8 /* EditorPane.swift */; };
 		3999A5AF8F3EA37B02A52A32 /* StyleApplier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 266C558014E2ED98542A0B55 /* StyleApplier.swift */; };
 		3A4D4B516AE77E8EB92786C7 /* Exporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE46C25B88AA794F2EC223B5 /* Exporter.swift */; };
-		3DB0DFA733FB3313B9B37AF5 /* FileNoteStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A24629D5B796D7A3F7C5DCC1 /* FileNoteStore.swift */; };
 		4189445971E1A642500AAB1F /* FindState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E4F1346860E012E91CA6140 /* FindState.swift */; };
 		42A21882CDC652F4C7551BFF /* MergeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2F0B1922CE23BDBCA098662 /* MergeView.swift */; };
 		44E61C1935A81DAD293CF26D /* EditorPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = E34663D339352B81822546F8 /* EditorPane.swift */; };
-		461941E4786199AD8998BC95 /* DevStyleKit in Frameworks */ = {isa = PBXBuildFile; productRef = 086A7EA754C958529F4339BA /* DevStyleKit */; };
-		49283FCC05EBB80EEFA1E97C /* FileNoteStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A24629D5B796D7A3F7C5DCC1 /* FileNoteStore.swift */; };
+		461941E4786199AD8998BC95 /* DevNotesSession in Frameworks */ = {isa = PBXBuildFile; productRef = C05BA27B632D9AC7140A4EFB /* DevNotesSession */; };
+		4AF3ED08B1E65031428199A8 /* MarkdownTextView+iOS.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25E2B10614E90E841768F4C0 /* MarkdownTextView+iOS.swift */; };
+		4CE3A5446F92CCFA45F80DB9 /* DevStyleKit in Frameworks */ = {isa = PBXBuildFile; productRef = 086A7EA754C958529F4339BA /* DevStyleKit */; };
 		4F7FA118EA4D5D74BF8A1A51 /* EditorToolbar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03974BA7354B2EECDAEE9388 /* EditorToolbar.swift */; };
 		50A20C604A834175739DFA81 /* FindReplaceBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 026ABCD0755341D4E5870253 /* FindReplaceBar.swift */; };
+		518019208D54730FD44640B9 /* IOSEditorOverlays.swift in Sources */ = {isa = PBXBuildFile; fileRef = 134E2D4B2D1B22238E0A4D52 /* IOSEditorOverlays.swift */; };
 		53A1D1B351449AEA9F059851 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 966D8EE4084AE8B2A77F02E7 /* ContentView.swift */; };
 		54B34B0EB085B6FBD9E0D1E9 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A1A860FB05EAB52091F7E732 /* Assets.xcassets */; };
 		5B7537A818DEBA87FCCA50DA /* EditorPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0918C5A25EBEF8B63347A510 /* EditorPalette.swift */; };
@@ -41,14 +42,12 @@
 		7B86C2358CB76E1ACE631E08 /* MarkdownHighlighter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 949B96DED5CC2D4B246D1DD0 /* MarkdownHighlighter.swift */; };
 		7D9765A721119240FE2FA5F7 /* UbiquityDownloadMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8125A764AE52C817FACC1DD4 /* UbiquityDownloadMonitor.swift */; };
 		7DF3D12B8DBE72288EC31BA1 /* DevNotesApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94A60EA2683E7A52725CD37D /* DevNotesApp.swift */; };
+		8E752D5C1768D4875C8EFD5A /* MarkdownTextView+macOS.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31CD06789C1D1E68B333088B /* MarkdownTextView+macOS.swift */; };
 		908EABF003B2BDFE5CB923D8 /* EditorPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0918C5A25EBEF8B63347A510 /* EditorPalette.swift */; };
-		957B4D7FD1A76BAA4E3C0FC1 /* CloudKitSyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D05BDA9F5F7B3A8E23672923 /* CloudKitSyncService.swift */; };
 		979E101A4824857B0FF01B18 /* AppModel+DevStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45B6461F50F210621CA8FBBE /* AppModel+DevStyle.swift */; };
 		9927BCF03D9042A50CEAA42E /* EditorTextView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FD955216D44C4AF61765C73 /* EditorTextView.swift */; };
 		9B0349E5A97ABE1D06065530 /* SearchBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7C40DA45CA4C483357AA0A0 /* SearchBarView.swift */; };
 		9C7373A46907EB7081818ED1 /* KeymapStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A7BBDD437765DB3570F6214 /* KeymapStore.swift */; };
-		A2591EC31933C83B75CEBA33 /* EditorViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9415E031840711DCEE435B1 /* EditorViewModel.swift */; };
-		A50F24B8372844599BFBF6CC /* EditorViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9415E031840711DCEE435B1 /* EditorViewModel.swift */; };
 		A6176ECE962FBBE348D28965 /* StyleApplier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 266C558014E2ED98542A0B55 /* StyleApplier.swift */; };
 		A728BC0D67AF2A1E35461420 /* PreferenceSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98AB83FF210D52477B3C3FF3 /* PreferenceSync.swift */; };
 		A7BFBBE58F5628DAD282C81B /* UbiquityDownloadMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8125A764AE52C817FACC1DD4 /* UbiquityDownloadMonitor.swift */; };
@@ -56,6 +55,7 @@
 		ADF79F5C4EE780C0FBE1F50E /* AppCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54443370DFE141913BD80CE1 /* AppCommands.swift */; };
 		AF234A3D36733DDF2559BF46 /* DirectoryWatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19AC917B06781CF791567829 /* DirectoryWatcher.swift */; };
 		B185B25417465230ADD162E9 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78AFA6F523DB880932AA9022 /* SettingsView.swift */; };
+		B41F588F2F1918470AF2B523 /* IOSEditorOverlays.swift in Sources */ = {isa = PBXBuildFile; fileRef = 134E2D4B2D1B22238E0A4D52 /* IOSEditorOverlays.swift */; };
 		B489CCD9376915E166296C00 /* FindReplaceBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 026ABCD0755341D4E5870253 /* FindReplaceBar.swift */; };
 		C3A02068ED29E1A780B31A51 /* DirectoryWatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19AC917B06781CF791567829 /* DirectoryWatcher.swift */; };
 		C5CEE753953D7F396350F810 /* FindState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E4F1346860E012E91CA6140 /* FindState.swift */; };
@@ -69,9 +69,11 @@
 		DE6A573F3439ACF9C013907E /* LineCounting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 603620CF690FA839BF9FA31E /* LineCounting.swift */; };
 		DFD1233F91122C755E3284E4 /* MergeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2F0B1922CE23BDBCA098662 /* MergeView.swift */; };
 		E50BC13A7454538FC54AE001 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = EECFD32311AD536926457D89 /* AppModel.swift */; };
+		E7874F5D93FBC94426B56216 /* MarkdownTextView+macOS.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31CD06789C1D1E68B333088B /* MarkdownTextView+macOS.swift */; };
+		E78A8EAD14195246AD463C53 /* MarkdownTextView+iOS.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25E2B10614E90E841768F4C0 /* MarkdownTextView+iOS.swift */; };
 		EE6CF05EFF07C0A845033E2E /* Platform.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45CBA42A05533BE57D164B37 /* Platform.swift */; };
 		F5E6014573EBEF9773993E12 /* SearchBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7C40DA45CA4C483357AA0A0 /* SearchBarView.swift */; };
-		F984E131BCE15F77A4BBB7CE /* DevStyleKit in Frameworks */ = {isa = PBXBuildFile; productRef = EC1D2E75F9EDD0150302CC90 /* DevStyleKit */; };
+		F984E131BCE15F77A4BBB7CE /* DevNotesSession in Frameworks */ = {isa = PBXBuildFile; productRef = A0FD01C550105739B8DE5149 /* DevNotesSession */; };
 		FF9CDA04A2BB550817D46576 /* MarkdownTextView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71566D09682A6781E0210572 /* MarkdownTextView.swift */; };
 /* End PBXBuildFile section */
 
@@ -80,9 +82,12 @@
 		03974BA7354B2EECDAEE9388 /* EditorToolbar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorToolbar.swift; sourceTree = "<group>"; };
 		07E21273C76AF127D488862A /* SidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarView.swift; sourceTree = "<group>"; };
 		0918C5A25EBEF8B63347A510 /* EditorPalette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorPalette.swift; sourceTree = "<group>"; };
+		134E2D4B2D1B22238E0A4D52 /* IOSEditorOverlays.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSEditorOverlays.swift; sourceTree = "<group>"; };
 		19AC917B06781CF791567829 /* DirectoryWatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectoryWatcher.swift; sourceTree = "<group>"; };
+		25E2B10614E90E841768F4C0 /* MarkdownTextView+iOS.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MarkdownTextView+iOS.swift"; sourceTree = "<group>"; };
 		266C558014E2ED98542A0B55 /* StyleApplier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StyleApplier.swift; sourceTree = "<group>"; };
 		2C9CD00750279F380D3F8A1B /* DevNotes.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DevNotes.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		31CD06789C1D1E68B333088B /* MarkdownTextView+macOS.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MarkdownTextView+macOS.swift"; sourceTree = "<group>"; };
 		3E4F1346860E012E91CA6140 /* FindState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FindState.swift; sourceTree = "<group>"; };
 		45B6461F50F210621CA8FBBE /* AppModel+DevStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppModel+DevStyle.swift"; sourceTree = "<group>"; };
 		45CBA42A05533BE57D164B37 /* Platform.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Platform.swift; sourceTree = "<group>"; };
@@ -101,11 +106,8 @@
 		994BF6A1718A5BD6406A8404 /* DevNotes-iOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = "DevNotes-iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		9A7BBDD437765DB3570F6214 /* KeymapStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeymapStore.swift; sourceTree = "<group>"; };
 		A1A860FB05EAB52091F7E732 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		A24629D5B796D7A3F7C5DCC1 /* FileNoteStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileNoteStore.swift; sourceTree = "<group>"; };
 		A2C4BCB6CEA650E8A0BA6C28 /* DevNotes */ = {isa = PBXFileReference; lastKnownFileType = folder; name = DevNotes; path = .; sourceTree = SOURCE_ROOT; };
 		C2F0B1922CE23BDBCA098662 /* MergeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MergeView.swift; sourceTree = "<group>"; };
-		D05BDA9F5F7B3A8E23672923 /* CloudKitSyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudKitSyncService.swift; sourceTree = "<group>"; };
-		D9415E031840711DCEE435B1 /* EditorViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorViewModel.swift; sourceTree = "<group>"; };
 		DE46C25B88AA794F2EC223B5 /* Exporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Exporter.swift; sourceTree = "<group>"; };
 		E34663D339352B81822546F8 /* EditorPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorPane.swift; sourceTree = "<group>"; };
 		EECFD32311AD536926457D89 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
@@ -118,7 +120,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				CCD13E57E86E751EA519B6AE /* DevNotesCore in Frameworks */,
-				461941E4786199AD8998BC95 /* DevStyleKit in Frameworks */,
+				461941E4786199AD8998BC95 /* DevNotesSession in Frameworks */,
+				4CE3A5446F92CCFA45F80DB9 /* DevStyleKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -127,7 +130,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				10E59DDA89053657AA718BC4 /* DevNotesCore in Frameworks */,
-				F984E131BCE15F77A4BBB7CE /* DevStyleKit in Frameworks */,
+				F984E131BCE15F77A4BBB7CE /* DevNotesSession in Frameworks */,
+				30C7160FE8D0F4338F96F949 /* DevStyleKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -138,7 +142,6 @@
 			isa = PBXGroup;
 			children = (
 				19AC917B06781CF791567829 /* DirectoryWatcher.swift */,
-				A24629D5B796D7A3F7C5DCC1 /* FileNoteStore.swift */,
 			);
 			path = Storage;
 			sourceTree = "<group>";
@@ -232,7 +235,6 @@
 		9310C60CE73EEC9636696B5B /* Sync */ = {
 			isa = PBXGroup;
 			children = (
-				D05BDA9F5F7B3A8E23672923 /* CloudKitSyncService.swift */,
 				98AB83FF210D52477B3C3FF3 /* PreferenceSync.swift */,
 				8125A764AE52C817FACC1DD4 /* UbiquityDownloadMonitor.swift */,
 			);
@@ -259,12 +261,14 @@
 			children = (
 				0918C5A25EBEF8B63347A510 /* EditorPalette.swift */,
 				7FD955216D44C4AF61765C73 /* EditorTextView.swift */,
-				D9415E031840711DCEE435B1 /* EditorViewModel.swift */,
 				3E4F1346860E012E91CA6140 /* FindState.swift */,
+				134E2D4B2D1B22238E0A4D52 /* IOSEditorOverlays.swift */,
 				603620CF690FA839BF9FA31E /* LineCounting.swift */,
 				5DCCA3F4FE6B3683D5FA00C4 /* LineNumberRulerView.swift */,
 				949B96DED5CC2D4B246D1DD0 /* MarkdownHighlighter.swift */,
 				71566D09682A6781E0210572 /* MarkdownTextView.swift */,
+				25E2B10614E90E841768F4C0 /* MarkdownTextView+iOS.swift */,
+				31CD06789C1D1E68B333088B /* MarkdownTextView+macOS.swift */,
 				266C558014E2ED98542A0B55 /* StyleApplier.swift */,
 			);
 			path = Editor;
@@ -288,6 +292,7 @@
 			name = DevNotes;
 			packageProductDependencies = (
 				9797B87FF1EB21760926BBF1 /* DevNotesCore */,
+				A0FD01C550105739B8DE5149 /* DevNotesSession */,
 				EC1D2E75F9EDD0150302CC90 /* DevStyleKit */,
 			);
 			productName = DevNotes;
@@ -309,6 +314,7 @@
 			name = "DevNotes-iOS";
 			packageProductDependencies = (
 				65B852DFA661A75457C78948 /* DevNotesCore */,
+				C05BA27B632D9AC7140A4EFB /* DevNotesSession */,
 				086A7EA754C958529F4339BA /* DevStyleKit */,
 			);
 			productName = "DevNotes-iOS";
@@ -385,7 +391,6 @@
 				D91F2D71EFEBC1C7D52D5B25 /* AppCommands.swift in Sources */,
 				6C234CD42978D023DE2AEF5A /* AppModel+DevStyle.swift in Sources */,
 				D572009A6469620A88BCBF45 /* AppModel.swift in Sources */,
-				1F9515B7D040E76C0EBDB02F /* CloudKitSyncService.swift in Sources */,
 				53A1D1B351449AEA9F059851 /* ContentView.swift in Sources */,
 				7DF3D12B8DBE72288EC31BA1 /* DevNotesApp.swift in Sources */,
 				C3A02068ED29E1A780B31A51 /* DirectoryWatcher.swift in Sources */,
@@ -393,15 +398,16 @@
 				37F78C743F15704ADFC2BC1C /* EditorPane.swift in Sources */,
 				9927BCF03D9042A50CEAA42E /* EditorTextView.swift in Sources */,
 				D666C440E8E5E8F56CC1EB3E /* EditorToolbar.swift in Sources */,
-				A2591EC31933C83B75CEBA33 /* EditorViewModel.swift in Sources */,
 				76EC511C1A487046CD2F4C04 /* Exporter.swift in Sources */,
-				3DB0DFA733FB3313B9B37AF5 /* FileNoteStore.swift in Sources */,
 				50A20C604A834175739DFA81 /* FindReplaceBar.swift in Sources */,
 				C5CEE753953D7F396350F810 /* FindState.swift in Sources */,
+				B41F588F2F1918470AF2B523 /* IOSEditorOverlays.swift in Sources */,
 				147F709163E00B1D0A7C2770 /* KeymapStore.swift in Sources */,
 				1D4A6E713C54398CF9F94955 /* LineCounting.swift in Sources */,
 				102EBF363988D49D8C878F66 /* LineNumberRulerView.swift in Sources */,
 				D8306F8858AD7A297001A707 /* MarkdownHighlighter.swift in Sources */,
+				E78A8EAD14195246AD463C53 /* MarkdownTextView+iOS.swift in Sources */,
+				8E752D5C1768D4875C8EFD5A /* MarkdownTextView+macOS.swift in Sources */,
 				FF9CDA04A2BB550817D46576 /* MarkdownTextView.swift in Sources */,
 				42A21882CDC652F4C7551BFF /* MergeView.swift in Sources */,
 				CDE985F5B259641092F30AB5 /* OutlinePanelView.swift in Sources */,
@@ -422,7 +428,6 @@
 				ADF79F5C4EE780C0FBE1F50E /* AppCommands.swift in Sources */,
 				979E101A4824857B0FF01B18 /* AppModel+DevStyle.swift in Sources */,
 				E50BC13A7454538FC54AE001 /* AppModel.swift in Sources */,
-				957B4D7FD1A76BAA4E3C0FC1 /* CloudKitSyncService.swift in Sources */,
 				24A8DD2CBDE0E51E9540D0FD /* ContentView.swift in Sources */,
 				5BA5DF0D50244B5E12621C5E /* DevNotesApp.swift in Sources */,
 				AF234A3D36733DDF2559BF46 /* DirectoryWatcher.swift in Sources */,
@@ -430,15 +435,16 @@
 				44E61C1935A81DAD293CF26D /* EditorPane.swift in Sources */,
 				1BC0C488410987031B3A911C /* EditorTextView.swift in Sources */,
 				4F7FA118EA4D5D74BF8A1A51 /* EditorToolbar.swift in Sources */,
-				A50F24B8372844599BFBF6CC /* EditorViewModel.swift in Sources */,
 				3A4D4B516AE77E8EB92786C7 /* Exporter.swift in Sources */,
-				49283FCC05EBB80EEFA1E97C /* FileNoteStore.swift in Sources */,
 				B489CCD9376915E166296C00 /* FindReplaceBar.swift in Sources */,
 				4189445971E1A642500AAB1F /* FindState.swift in Sources */,
+				518019208D54730FD44640B9 /* IOSEditorOverlays.swift in Sources */,
 				9C7373A46907EB7081818ED1 /* KeymapStore.swift in Sources */,
 				DE6A573F3439ACF9C013907E /* LineCounting.swift in Sources */,
 				07908FAAAF11A155D404FE53 /* LineNumberRulerView.swift in Sources */,
 				7B86C2358CB76E1ACE631E08 /* MarkdownHighlighter.swift in Sources */,
+				4AF3ED08B1E65031428199A8 /* MarkdownTextView+iOS.swift in Sources */,
+				E7874F5D93FBC94426B56216 /* MarkdownTextView+macOS.swift in Sources */,
 				009A70C087CFC5D44DEC4A6C /* MarkdownTextView.swift in Sources */,
 				DFD1233F91122C755E3284E4 /* MergeView.swift in Sources */,
 				25EBEFC2B6FEAA8D6E1833E8 /* OutlinePanelView.swift in Sources */,
@@ -528,7 +534,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.0.34;
+				MARKETING_VERSION = 1.0.35;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -667,7 +673,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.0.34;
+				MARKETING_VERSION = 1.0.35;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -741,6 +747,14 @@
 		9797B87FF1EB21760926BBF1 /* DevNotesCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = DevNotesCore;
+		};
+		A0FD01C550105739B8DE5149 /* DevNotesSession */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = DevNotesSession;
+		};
+		C05BA27B632D9AC7140A4EFB /* DevNotesSession */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = DevNotesSession;
 		};
 		EC1D2E75F9EDD0150302CC90 /* DevStyleKit */ = {
 			isa = XCSwiftPackageProductDependency;

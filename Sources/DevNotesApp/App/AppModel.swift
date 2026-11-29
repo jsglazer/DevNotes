@@ -1,4 +1,5 @@
 import DevNotesCore
+import DevNotesSession
 import DevStyleKit
 import Foundation
 import Observation
@@ -81,16 +82,18 @@ private enum Zoom {
     static let normal = 1.0
 }
 
-/// The composition root and app-wide state. It owns the injected `NoteRepository` and
-/// `SyncService` (no singletons) and is the ONLY place note I/O is initiated — SwiftUI views
-/// bind to this and never fetch through anything else. Sync is started lazily, off the launch
-/// path. Saves are the whole note, debounced (never per-keystroke).
+/// The composition root and app-wide state: preferences and their iCloud mirror, pins, Find/Replace,
+/// zoom, backup. The note data path itself — which note is open, the debounced save, external
+/// changes, conflicts — is `session` (`NoteSession`, in the testable `DevNotesSession` library);
+/// this type forwards to it. SwiftUI views bind to this and never fetch through anything else.
+/// Sync is started lazily, off the launch path.
 @MainActor
 @Observable
 public final class AppModel {
     private let repository: NoteRepository
-    private let sync: SyncService
     @ObservationIgnored private let defaults: UserDefaults
+    /// The note data path (open note, saves, external changes, conflicts). See `NoteSession`.
+    @ObservationIgnored public let session: NoteSession
 
     /// Directory to watch for external file changes (iCloud downloads, edits from another device).
     /// `nil` disables watching (tests/previews that pass an in-memory repository).
@@ -102,12 +105,8 @@ public final class AppModel {
     @ObservationIgnored private let watchUbiquity: Bool
     @ObservationIgnored private var ubiquityMonitor: UbiquityDownloadMonitor?
 
-    /// True while the open note has edits not yet flushed to disk. Guards the external-change
-    /// reload so an incoming file event can never clobber what the user is typing.
-    @ObservationIgnored private var hasUnsavedEdits = false
-
-    public private(set) var summaries: [NoteSummary] = []
-    public var selectedID: NoteID?
+    public var summaries: [NoteSummary] { session.summaries }
+    public var selectedID: NoteID? { session.selectedID }
     public var searchQuery = ""
     public var searchOptions = SearchOptions()
     public var styleInput = "" { didSet { writePreference(styleInput, forKey: PreferenceKey.styleInput) } }
@@ -169,8 +168,9 @@ public final class AppModel {
     /// jump. Recorded when switching notes and when the app resigns active.
     @ObservationIgnored private var caretPositions: [String: Int] = [:]
 
-    /// User-configurable keyboard shortcuts, loaded once at launch from `~/.config/devnotes/keymap.json`
-    /// (seeded with the defaults on first run). The View menu, editor key handling, and the Settings
+    /// User-configurable keyboard shortcuts, loaded once at launch from `KeymapStore.fileURL` — on
+    /// the sandboxed Mac app that's inside the app's container, not the real `~/.config` (seeded with
+    /// the defaults on first run). The View menu, editor key handling, and the Settings
     /// shortcut list all read from this single table.
     public private(set) var keymap: Keymap = .defaults
     /// Non-fatal problems found while loading the keymap file (unknown actions, bad/duplicate
@@ -213,15 +213,32 @@ public final class AppModel {
     /// last reconciled. The root view presents it as an alert; `resolvePreferenceConflict` clears it.
     var preferenceConflict: PreferenceConflict?
 
-    public private(set) var conflicts: [ConflictRecord] = []
-    public let editor = EditorViewModel()
+    public var conflicts: [ConflictRecord] { session.conflicts }
+    public var editor: EditorViewModel { session.editor }
+    /// A save, delete, export or open that failed, shown by the root view as an alert.
+    public var alert: SessionAlert? {
+        get { session.alert }
+        set { session.alert = newValue }
+    }
 
     /// In-editor Find/Replace state (macOS). The bar binds to this; the action methods below read
     /// it plus the live editor text. `var` (though never reassigned) so `@Bindable` can form
     /// writable key paths through it for the bar's `$model.find.query` bindings.
     public var find = FindState()
 
-    private var saveTask: Task<Void, Never>?
+    /// The filtered list behind `visibleSummaries`, rebuilt only when the notes, the query or the
+    /// options change (it used to be recomputed, regex and all, on every sidebar redraw).
+    @ObservationIgnored private var filterCache: FilterCache?
+    private struct FilterKey: Equatable {
+        var revision: Int
+        var query: String
+        var options: SearchOptions
+    }
+    private struct FilterCache {
+        var key: FilterKey
+        var compiled: CompiledQuery?
+        var result: [NoteSummary]
+    }
 
     /// DevStyle (https://github.com/jsglazer/devstyle): the shared style profiles every app reads.
     /// One store per app; it watches the shared folder (macOS) and holds this app's "follow shared
@@ -238,7 +255,7 @@ public final class AppModel {
     ) {
         self.style = style
         self.repository = repository
-        self.sync = sync
+        self.session = NoteSession(repository: repository, sync: sync, deviceName: Platform.deviceName)
         self.defaults = defaults
         self.watchDirectory = watchDirectory
         self.watchUbiquity = watchUbiquity
@@ -247,10 +264,10 @@ public final class AppModel {
         kvStore.synchronize()
         loadPreferences()
         (keymap, keymapWarnings) = KeymapStore.load()
-        editor.setOnChange { [weak self] _ in
-            self?.hasUnsavedEdits = true
-            self?.scheduleSave()
-        }
+        session.onListing = { [weak self] listing in self?.prunePins(using: listing) }
+        session.onLeavingNote = { [weak self] id in self?.rememberCaret(for: id) }
+        session.onDeleted = { [weak self] id in self?.forgetNote(id) }
+        session.openSelection = { [weak self] id, body in self?.openSelection(for: id, in: body) ?? .caret(0) }
         // Pull pins and synced preferences that arrive from another device. The notification fires
         // off the main thread, so hop back before touching @MainActor state.
         NotificationCenter.default.addObserver(
@@ -557,7 +574,7 @@ public final class AppModel {
     /// pin order (drag-to-reorder). Unpinned notes keep the modified-date order the repository
     /// produced.
     public var visibleSummaries: [NoteSummary] {
-        let filtered = SearchEngine.filter(summaries, query: searchQuery, options: searchOptions)
+        let filtered = filteredSummaries
         let order = pinnedIndex
         let pinned = filtered
             .filter { order[$0.id.rawValue] != nil }
@@ -576,9 +593,24 @@ public final class AppModel {
     /// Count of currently-visible pinned rows (the reorderable prefix of `visibleSummaries`).
     public var visiblePinnedCount: Int {
         let order = pinnedIndex
-        return SearchEngine.filter(summaries, query: searchQuery, options: searchOptions)
-            .filter { order[$0.id.rawValue] != nil }
-            .count
+        return filteredSummaries.filter { order[$0.id.rawValue] != nil }.count
+    }
+
+    /// The search-filtered notes, cached per (notes, query, options). Reading `summaries`,
+    /// `searchQuery` and `searchOptions` here keeps SwiftUI's observation tracking intact.
+    private var filteredSummaries: [NoteSummary] {
+        let all = summaries
+        let key = FilterKey(revision: session.summariesRevision, query: searchQuery, options: searchOptions)
+        if let filterCache, filterCache.key == key { return filterCache.result }
+        let result = SearchEngine.filter(all, query: key.query, options: key.options)
+        filterCache = FilterCache(key: key, compiled: CompiledQuery(query: key.query, options: key.options), result: result)
+        return result
+    }
+
+    /// The sidebar query compiled once, for listing each note's occurrences.
+    public var compiledSearch: CompiledQuery? {
+        _ = filteredSummaries
+        return filterCache?.compiled
     }
 
     public var styleSheet: StyleSheet {
@@ -587,9 +619,9 @@ public final class AppModel {
 
     // MARK: - Lifecycle
 
-    /// Fast path: only loads the file list. Does NOT touch CloudKit.
+    /// Fast path: only loads the file list. Sync (the conflict scan) starts after first paint.
     public func bootstrap() async {
-        await refresh()
+        await session.refresh()
         editor.style = styleSheet
         await selectInitialNote()
         // Land the caret live in the opened note (top of the pin list, at the top/bottom the
@@ -619,17 +651,10 @@ public final class AppModel {
         }
     }
 
-    /// Responds to an external change on the notes directory: refresh the list, and reload the
-    /// open note from disk when it changed and the user has no unsaved edits (never clobbering
-    /// in-progress typing).
+    /// An external change on the notes directory or in the iCloud metadata: refresh the list and
+    /// conflicts, and reload the open note if it changed and has no unsaved edits.
     private func handleExternalChange() async {
-        await refresh()
-        guard hasUnsavedEdits == false, let id = selectedID,
-              let note = try? await repository.load(id) else { return }
-        if note.body != editor.text {
-            let clamped = min(editor.selection.location, (note.body as NSString).length)
-            editor.load(text: note.body, selection: .caret(clamped))
-        }
+        await session.handleExternalChange()
     }
 
     /// On open, land on the note at the top of the list so the user starts editing immediately.
@@ -652,32 +677,34 @@ public final class AppModel {
 
     /// Lazily starts sync after first paint; safe to call more than once.
     public func startSyncIfNeeded() async {
-        await sync.start()
-        conflicts = await sync.pendingConflicts()
+        await session.startSync()
     }
 
     public func refresh() async {
-        summaries = (try? await repository.summaries()) ?? []
-        // Drop pins whose files no longer exist so the list can't grow stale forever (order kept).
-        let live = Set(summaries.map(\.id.rawValue))
-        let pruned = pinnedIDs.filter { live.contains($0) }
+        await session.refresh()
+    }
+
+    /// Drops pins whose notes are really gone. Nothing is pruned from a listing that failed, from
+    /// notes still downloading, or before the iCloud metadata query has finished its first gather —
+    /// a new device's empty first listing used to wipe the pins on every device.
+    private func prunePins(using listing: NoteListing?) {
+        let authoritative = watchUbiquity == false || ubiquityMonitor?.hasFinishedGathering == true
+        let pruned = PinPruning.surviving(pins: pinnedIDs, listing: listing, listingIsAuthoritative: authoritative)
         if pruned != pinnedIDs { setPinned(pruned) }
+    }
+
+    /// Writes any save still waiting out its debounce. Called when the app leaves the foreground and
+    /// before the Mac app quits, so the last keystrokes aren't lost.
+    public func flushPendingSave() async {
+        await session.flushPendingSave()
     }
 
     // MARK: - Selection & editing
 
+    /// Opens a note. `NoteSession.select` loads it first and swaps the editor over only when it's
+    /// still the latest request; leaving a note the user emptied deletes it (recoverably).
     public func select(_ id: NoteID) async {
-        // Leaving a note: remember where the caret was (for "Where I left off"), and delete the
-        // file outright when the user emptied it — empty notes are never kept on disk.
-        if let previous = selectedID, previous != id {
-            rememberCaret(for: previous)
-            await deleteIfEmpty(previous)
-        }
-        selectedID = id
-        guard let note = try? await repository.load(id) else { return }
-        // `load` (not a plain `editor.text =`) so opening a note doesn't schedule a save and
-        // re-sort the list — the file's modified date must change only on a real edit.
-        editor.load(text: note.body, selection: openSelection(for: id, in: note.body))
+        await session.select(id)
         editor.style = styleSheet
     }
 
@@ -717,18 +744,13 @@ public final class AppModel {
         defaults.set(caretPositions, forKey: PreferenceKey.caretPositions)
     }
 
-    /// Deletes `id` from disk when the editor left it empty (whitespace-only). Notes emptied by the
-    /// user are removed rather than saved as empty files.
-    private func deleteIfEmpty(_ id: NoteID) async {
-        guard editor.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              summaries.contains(where: { $0.id == id }) else { return }
-        try? await repository.delete(id)
+    /// A note was deleted: drop its caret memory and its pin.
+    private func forgetNote(_ id: NoteID) {
         caretPositions[id.rawValue] = nil
         defaults.set(caretPositions, forKey: PreferenceKey.caretPositions)
         if pinnedIDs.contains(id.rawValue) {
             setPinned(pinnedIDs.filter { $0 != id.rawValue })
         }
-        await refresh()
     }
 
     /// Moves selection to the note one row **up** in the visible list (Shift-⌘-↑). No-ops at the
@@ -801,17 +823,11 @@ public final class AppModel {
         editor.insert(formatter.string(from: Date()))
     }
 
+    /// Creates and opens an empty note, with keyboard focus in the editor (without it the "+" button
+    /// kept first responder and the first keystrokes only beeped).
     public func newNote() async {
-        let id = NoteID("\(UUID().uuidString).md")
-        let now = Date()
-        let note = Note(id: id, body: "", createdAt: now, modifiedAt: now)
-        try? await repository.save(note)
-        await refresh()
-        await select(id)
-        // Pull keyboard focus into the (now empty) editor so the caret is live immediately.
-        // Without this the "+" button keeps first-responder status and the first keystrokes only
-        // beep with no visible caret — the intermittent "can't type in a new note" report.
-        editor.requestFocus()
+        await session.newNote()
+        editor.style = styleSheet
     }
 
     public func deleteSelected() async {
@@ -820,17 +836,9 @@ public final class AppModel {
     }
 
     /// Deletes a specific note (used by the sidebar context menu). The file store moves it to the
-    /// system Trash rather than erasing it, so a mistaken delete is recoverable.
+    /// Trash (macOS) or the Recently Deleted folder (iOS) rather than erasing it.
     public func delete(_ id: NoteID) async {
-        try? await repository.delete(id)
-        if selectedID == id {
-            selectedID = nil
-            editor.text = ""
-        }
-        if pinnedIDs.contains(id.rawValue) {
-            setPinned(pinnedIDs.filter { $0 != id.rawValue })
-        }
-        await refresh()
+        await session.delete(id)
     }
 
     // MARK: - Pinning
@@ -937,49 +945,6 @@ public final class AppModel {
         columnVisibility = columnVisibility == .detailOnly ? .all : .detailOnly
     }
 
-    /// Debounced whole-note save (the sync unit is the whole note, written on pause). 400ms:
-    /// long enough to coalesce a typing burst, short enough that iCloud upload starts promptly
-    /// after a pause — halved from 800ms as part of the Update06 sync-speed work.
-    private func scheduleSave() {
-        saveTask?.cancel()
-        let id = selectedID
-        let body = editor.text
-        saveTask = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 400_000_000)
-            guard Task.isCancelled == false, let self, let id else { return }
-            await self.persist(id: id, body: body)
-        }
-    }
-
-    private func persist(id: NoteID, body: String) async {
-        // Never write an empty file: a note the user emptied is deleted from disk instead. The
-        // selection is kept — typing again simply recreates the file on the next save.
-        if body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            try? await repository.delete(id)
-            if pinnedIDs.contains(id.rawValue) {
-                setPinned(pinnedIDs.filter { $0 != id.rawValue })
-            }
-            if body == editor.text { hasUnsavedEdits = false }
-            await refresh()
-            return
-        }
-        let now = Date()
-        let existing = try? await repository.load(id)
-        // Never rewrite a file whose contents already match. Writing it would bump its modification
-        // date, which re-sorts the sidebar — so a note that was only *opened* would jump to the top
-        // of the list as though it had been edited (the intermittent "the list updates when a file
-        // is viewed" report). Any save path that fires without a real change now costs nothing.
-        guard existing?.body != body else {
-            if body == editor.text { hasUnsavedEdits = false }
-            return
-        }
-        let note = Note(id: id, body: body, createdAt: existing?.createdAt ?? now, modifiedAt: now)
-        try? await repository.save(note)
-        // Only clear the unsaved flag if no newer edit slipped in while we were writing.
-        if body == editor.text { hasUnsavedEdits = false }
-        await refresh()
-    }
-
     // MARK: - Find & replace (macOS in-editor bar)
 
     /// Opens the Find bar (with the replace row when `replace` is true), seeds matches over the
@@ -1055,109 +1020,18 @@ public final class AppModel {
 
     // MARK: - Backup
 
-    /// A built archive: the bytes, plus the name they should be saved under. Returned as a pair so
-    /// the zip and the folder inside it can't drift apart — both are derived from the one name
-    /// stamped when the backup was built, not from two separate reads of the clock.
-    public struct Backup: Sendable {
-        /// `DevNotes-Backup-<DTG>`, without the `.zip` extension.
-        public let name: String
-        public let data: Data
-    }
+    public typealias Backup = NoteBackup
 
     /// The suggested file name for a backup zip: `DevNotes-Backup-<DTG>` (date-time group).
-    public var backupFileName: String { Self.backupName(for: Date()) }
+    public var backupFileName: String { BackupBuilder.name(for: Date()) }
 
-    private static func backupName(for date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyyMMdd-HHmmss"
-        return "DevNotes-Backup-\(formatter.string(from: date))"
-    }
-
-    /// Builds the backup archive. Throws rather than returning nil: a backup that can't be built has
-    /// to say why, or pressing the button looks like it did nothing.
-    ///
-    /// The notes directory is not zipped in place. Each note is first staged into a temporary folder
-    /// **named after the archive**, under its *title* rather than its on-disk `<UUID>.md` name, so
-    /// that unzipping `DevNotes-Backup-20260805-155658.zip` yields a
-    /// `DevNotes-Backup-20260805-155658` folder full of readable file names instead of a `Documents`
-    /// folder full of UUIDs. A `_manifest.txt` at the root maps every archived name back to the file
-    /// it came from, since the raw file name is the note's identity. That staged folder is what the
-    /// `NSFileCoordinator` `.forUploading` read turns into a zip — still no third-party archiver.
+    /// Builds the backup archive off the main actor. Throws rather than returning nil: a backup that
+    /// can't be built has to say why, or pressing the button looks like it did nothing.
     public func createBackup() async throws -> Backup {
         guard let directory = watchDirectory else { throw BackupError.noNotesDirectory }
-        let name = Self.backupName(for: Date())
-        let notes = (try? await repository.summaries()) ?? []
-        let entries = BackupNaming.entries(for: notes)
-
-        let fileManager = FileManager.default
-        let staging = fileManager.temporaryDirectory
-            .appendingPathComponent("DevNotesBackup-\(UUID().uuidString)", isDirectory: true)
-        let root = staging.appendingPathComponent(name, isDirectory: true)
-        defer { try? fileManager.removeItem(at: staging) }
-
-        do {
-            try fileManager.createDirectory(at: root, withIntermediateDirectories: true)
-            for entry in entries {
-                let source = directory.appendingPathComponent((entry.id as NSString).lastPathComponent)
-                let destination = root.appendingPathComponent(entry.fileName)
-                try fileManager.copyItem(at: source, to: destination)
-            }
-            let manifest = BackupNaming.manifest(
-                for: entries,
-                archiveName: name,
-                created: Date().formatted(date: .abbreviated, time: .standard)
-            )
-            try manifest.write(
-                to: root.appendingPathComponent("_manifest.txt"),
-                atomically: true,
-                encoding: .utf8
-            )
-        } catch {
-            throw BackupError.staging(error.localizedDescription)
-        }
-
-        return Backup(name: name, data: try Self.zip(root))
-    }
-
-    /// Materialises `directory` as a zip via the `NSFileCoordinator` `.forUploading` read. The
-    /// archive's single root entry is the directory's own name, which is why the staged folder is
-    /// named after the backup.
-    private static func zip(_ directory: URL) throws -> Data {
-        var data: Data?
-        var readError: Error?
-        var coordinationError: NSError?
-        NSFileCoordinator().coordinate(
-            readingItemAt: directory,
-            options: .forUploading,
-            error: &coordinationError
-        ) { zippedURL in
-            do { data = try Data(contentsOf: zippedURL) } catch { readError = error }
-        }
-        if let coordinationError { throw BackupError.coordination(coordinationError.localizedDescription) }
-        if let readError { throw BackupError.coordination(readError.localizedDescription) }
-        guard let data else { throw BackupError.coordination("The archive could not be read.") }
-        return data
-    }
-
-    /// Why a backup couldn't be built, surfaced verbatim in the Settings alert.
-    public enum BackupError: LocalizedError {
-        /// No on-disk notes directory (an in-memory repository in tests/previews).
-        case noNotesDirectory
-        /// A note couldn't be copied into the staging folder the archive is built from.
-        case staging(String)
-        case coordination(String)
-
-        public var errorDescription: String? {
-            switch self {
-            case .noNotesDirectory:
-                return "There's no notes folder on this device to back up."
-            case .staging(let detail):
-                return "The notes couldn't be gathered for the backup: \(detail)"
-            case .coordination(let detail):
-                return "The notes folder couldn't be archived: \(detail)"
-            }
-        }
+        await session.flushPendingSave()
+        let notes = (try? await repository.listing().summaries) ?? summaries
+        return try await BackupBuilder.build(directory: directory, notes: notes)
     }
 
     // MARK: - Conflicts
@@ -1170,11 +1044,13 @@ public final class AppModel {
         watchDirectory?.appendingPathComponent(id.rawValue).path
     }
 
-    public func resolveConflict(_ id: NoteID, mergedBody: String) async {
-        try? await sync.resolve(id, mergedBody: mergedBody)
-        let note = Note(id: id, body: mergedBody, createdAt: Date(), modifiedAt: Date())
-        try? await repository.save(note)
-        conflicts = await sync.pendingConflicts()
-        await refresh()
+    /// Saves the merge first and clears the conflict only once that succeeded (see `NoteSession`).
+    public func resolveConflict(_ conflict: ConflictRecord, mergedBody: String) async {
+        await session.resolveConflict(conflict, mergedBody: mergedBody)
+    }
+
+    /// Reports a failure the user should know about (an export that couldn't be written, …).
+    public func report(_ title: String, _ error: Error) {
+        session.alert(title: title, message: error.localizedDescription)
     }
 }

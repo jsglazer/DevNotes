@@ -16,6 +16,10 @@ final class UbiquityDownloadMonitor {
     private let onChange: () -> Void
     private var observers: [NSObjectProtocol] = []
 
+    /// True once the query has finished its first gather. Before that, the notes folder can look
+    /// emptier than it is (on a new device, nothing has arrived yet), so pins aren't pruned.
+    private(set) var hasFinishedGathering = false
+
     /// - Parameter onChange: invoked on the main queue whenever the ubiquity scope reports a
     ///   change (initial gather or live update).
     init(onChange: @escaping () -> Void) {
@@ -30,9 +34,13 @@ final class UbiquityDownloadMonitor {
         let center = NotificationCenter.default
         let names: [Notification.Name] = [.NSMetadataQueryDidFinishGathering, .NSMetadataQueryDidUpdate]
         for name in names {
+            let isGather = name == .NSMetadataQueryDidFinishGathering
             observers.append(center.addObserver(forName: name, object: query, queue: .main) { [weak self] _ in
                 // The observer queue is `.main`, so this closure is already on the main actor.
-                MainActor.assumeIsolated { self?.handleQueryChange() }
+                MainActor.assumeIsolated {
+                    if isGather { self?.hasFinishedGathering = true }
+                    self?.handleQueryChange()
+                }
             })
         }
         query.start()
