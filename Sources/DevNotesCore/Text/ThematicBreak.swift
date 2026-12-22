@@ -13,4 +13,9 @@ public enum Markdown {
         guard markers.count >= 3 else { return false }
         return markers.allSatisfy { $0 == first }
     }
+
+    /// The full line (newline included) holding the caret at UTF-16 `offset`, clamped to the text.
+    public static func lineRange(at offset: Int, in text: NSString) -> NSRange {
+        text.lineRange(for: NSRange(location: max(0, min(offset, text.length)), length: 0))
+    }
 }

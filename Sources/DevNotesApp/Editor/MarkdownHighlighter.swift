@@ -24,6 +24,12 @@ struct MarkdownHighlighter {
     /// Text-zoom multiplier (⌘+/⌘-), forwarded to the `StyleApplier` so the syntax pass sizes fonts
     /// to match the zoomed body text.
     var zoom: CGFloat = 1
+    /// UTF-16 caret offset. The dashes of a horizontal rule show only on the caret's line; on every
+    /// other line the drawn rule stands in for them.
+    var caret: Int?
+
+    /// Marks a rule line whose dashes are showing, so a caret move can find the lines to restyle.
+    private static let revealedRule = NSAttributedString.Key("DevNotesRevealedRule")
 
     private var applier: StyleApplier {
         StyleApplier(palette: palette, zoom: zoom)
@@ -56,9 +62,13 @@ struct MarkdownHighlighter {
     // NSRegularExpression per call was pure overhead on the typing path.
     private static let headingPattern = compile(#"^[ \t]*(#{1,6})([ \t]+.*)?$"#, options: [.anchorsMatchLines])
     private static let bulletPattern = compile(#"^[ \t]*([-*+])[ \t]"#, options: [.anchorsMatchLines])
-    private static let numberedPattern = compile(#"^[ \t]*(\d+\.)[ \t]"#, options: [.anchorsMatchLines])
+    /// Plain (`12.`) or legal (`1.2`, `1.2.3.`) markers, as `LinePrefix.numberMarker` reads them.
+    private static let numberedPattern = compile(
+        #"^[ \t]*(\d+\.|[1-9]\d{0,2}(?:\.[1-9]\d{0,2})+\.?)[ \t]"#,
+        options: [.anchorsMatchLines]
+    )
     private static let quotePattern = compile(#"^[ \t]*(>)"#, options: [.anchorsMatchLines])
-    private static let thematicBreakPattern = compile(#"^[ \t]{0,3}([-*_])([ \t]*\1){2,}[ \t]*$"#, options: [.anchorsMatchLines])
+    private static let thematicBreakPattern = compile(#"^[ \t]*([-*_])([ \t]*\1){2,}[ \t]*$"#, options: [.anchorsMatchLines])
     private static let codePattern = compile(#"`[^`\n]+`"#)
     private static let boldPattern = compile(#"(\*\*|__)(?=\S)(.+?)(?<=\S)\1"#)
     private static let italicPattern = compile(#"(?<![\*_])([*_])(?=\S)([^*_\n]+?)(?<=\S)\1(?![\*_])"#)
@@ -129,7 +139,7 @@ struct MarkdownHighlighter {
             storage.addAttribute(.foregroundColor, value: bulletColor, range: match.range(at: 1))
             applyHangingIndent(prefixRange: match.range, in: ns, storage: storage, baseFont: baseFont, base: baseParagraph)
         }
-        // Numbered markers: `12.` followed by a space.
+        // Numbered markers: `12.` or `1.2` followed by a space.
         applyRegex(Self.numberedPattern, in: ns, range: full, storage: storage) { match in
             storage.addAttribute(.foregroundColor, value: bulletColor, range: match.range(at: 1))
             applyHangingIndent(prefixRange: match.range, in: ns, storage: storage, baseFont: baseFont, base: baseParagraph)
@@ -137,11 +147,6 @@ struct MarkdownHighlighter {
         // Blockquote marker.
         applyRegex(Self.quotePattern, in: ns, range: full, storage: storage) { match in
             storage.addAttribute(.foregroundColor, value: palette[.quote], range: match.range(at: 1))
-        }
-        // Thematic break (`---`, `***`, `___`) — dim the whole line so the real rule drawn over it
-        // (macOS) reads cleanly, and iOS still gets a distinct divider colour.
-        applyRegex(Self.thematicBreakPattern, in: ns, range: full, storage: storage) { match in
-            storage.addAttribute(.foregroundColor, value: palette[.rule], range: match.range)
         }
 
         // --- Inline spans ---
@@ -166,6 +171,35 @@ struct MarkdownHighlighter {
         applyRegex(Self.linkPattern, in: ns, range: full, storage: storage) { match in
             storage.addAttribute(.foregroundColor, value: palette[.link], range: match.range(at: 1))
         }
+        // Thematic break (`---`, `***`, `___`) — hide the characters so only the drawn rule shows,
+        // except on the caret's line, where they show dimmed and no rule is drawn. Runs last so the
+        // bullet and emphasis passes can't re-colour a `- - -` or `***`.
+        let caretLine = caret.map { DevNotesCore.Markdown.lineRange(at: $0, in: ns) }
+        applyRegex(Self.thematicBreakPattern, in: ns, range: full, storage: storage) { match in
+            guard let caretLine, ns.lineRange(for: match.range) == caretLine else {
+                storage.addAttribute(.foregroundColor, value: PlatformColor.clear, range: match.range)
+                return
+            }
+            storage.addAttributes([.foregroundColor: palette[.rule], Self.revealedRule: true], range: match.range)
+        }
+    }
+
+    /// The rule lines whose dashes must be shown or hidden now that the caret is at `caret`: any
+    /// shown rule the caret has left, plus the hidden one it has entered. Usually empty.
+    func rulesToRestyle(in storage: NSTextStorage) -> [NSRange] {
+        let ns = storage.string as NSString
+        guard let caret, ns.length > 0 else { return [] }
+        let caretLine = DevNotesCore.Markdown.lineRange(at: caret, in: ns)
+        var stale: [NSRange] = []
+        var isShown = false
+        storage.enumerateAttribute(Self.revealedRule, in: NSRange(location: 0, length: ns.length)) { value, range, _ in
+            guard value != nil else { return }
+            if ns.lineRange(for: range) == caretLine { isShown = true } else { stale.append(range) }
+        }
+        if !isShown, DevNotesCore.Markdown.isThematicBreak(ns.substring(with: caretLine).trimmingCharacters(in: .newlines)) {
+            stale.append(caretLine)
+        }
+        return stale
     }
 
     // MARK: - Helpers

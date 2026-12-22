@@ -202,7 +202,7 @@ struct MarkdownTextViewRepresentable: NSViewRepresentable {
             // Re-colouring re-lays the TextKit 2 viewport, which can shake the scroll position;
             // pin it so a background re-highlight never makes the screen jump under the reader.
             context.coordinator.preservingScroll(of: scrollView) {
-                MarkdownHighlighter(style: style, palette: palette, zoom: CGFloat(zoom)).apply(to: storage)
+                context.coordinator.highlighter(for: textView).apply(to: storage)
             }
             context.coordinator.tracker.didHighlight(text: textView.string, style: style)
         }
@@ -506,13 +506,14 @@ struct MarkdownTextViewRepresentable: NSViewRepresentable {
                 // on-screen.
                 if let scrollView = textView.enclosingScrollView {
                     preservingScroll(of: scrollView) {
-                        MarkdownHighlighter(style: parent.style, palette: parent.palette, zoom: CGFloat(parent.zoom)).apply(to: storage, editedRange: editedRange)
+                        highlighter(for: textView).apply(to: storage, editedRange: editedRange)
                     }
                 } else {
-                    MarkdownHighlighter(style: parent.style, palette: parent.palette, zoom: CGFloat(parent.zoom)).apply(to: storage, editedRange: editedRange)
+                    highlighter(for: textView).apply(to: storage, editedRange: editedRange)
                 }
                 tracker.didHighlight(text: textView.string, style: parent.style)
             }
+            restyleRules(in: textView)
             // Follow the caret as the user types so text added at the bottom isn't clipped, then
             // re-lay the viewport for wherever that left the clip view.
             textView.scrollRangeToVisible(range)
@@ -523,12 +524,42 @@ struct MarkdownTextViewRepresentable: NSViewRepresentable {
             gutter?.needsDisplay = true
         }
 
+        /// The syntax pass for the current settings and caret.
+        @MainActor
+        func highlighter(for textView: NSTextView) -> MarkdownHighlighter {
+            MarkdownHighlighter(
+                style: parent.style,
+                palette: parent.palette,
+                zoom: CGFloat(parent.zoom),
+                caret: textView.selectedRange().location
+            )
+        }
+
+        /// Shows a horizontal rule's dashes when the caret arrives on its line and hides them again
+        /// when it leaves. Does nothing for every other caret move.
+        @MainActor
+        private func restyleRules(in textView: NSTextView) {
+            // Mid-edit the storage and selection can disagree; `textDidChange` finishes the job.
+            guard pendingEditRange == nil, let storage = textView.textStorage else { return }
+            let highlighter = highlighter(for: textView)
+            let ranges = highlighter.rulesToRestyle(in: storage)
+            guard ranges.isEmpty == false else { return }
+            let restyle = { for range in ranges { highlighter.apply(to: storage, editedRange: range) } }
+            if let scrollView = textView.enclosingScrollView {
+                preservingScroll(of: scrollView, restyle)
+            } else {
+                restyle()
+            }
+            textView.needsDisplay = true
+        }
+
         func textViewDidChangeSelection(_ notification: Notification) {
             guard let textView = notification.object as? NSTextView else { return }
             let range = textView.selectedRange()
             let reported = DevNotesCore.TextSelection(location: range.location, length: range.length)
             tracker.lastReportedSelection = reported
             parent.selection = reported
+            restyleRules(in: textView)
             // Repaint so the current-line band follows the caret to its new line.
             if parent.currentLineHighlight != nil { textView.needsDisplay = true }
         }

@@ -27,21 +27,59 @@ enum LinePrefix {
         return 2
     }
 
-    /// Parses a numbered marker (`"12. "`) at the start of `rest`, returning the marker's
-    /// Character length and its value. `nil` if `rest` is not a numbered item.
-    static func numberMarker(_ rest: String) -> (markerLength: Int, number: Int)? {
-        var idx = rest.startIndex
-        var digits = ""
-        while idx < rest.endIndex, rest[idx].isNumber {
-            digits.append(rest[idx])
-            idx = rest.index(after: idx)
+    /// Length (in Characters) of a task marker at the start of `rest`: a bullet followed by a
+    /// one-character checkbox (`"- [ ] "`, `"- [x] "`). `nil` if `rest` is not a task item.
+    static func taskMarkerLength(_ rest: String) -> Int? {
+        guard let bulletLength = bulletMarkerLength(rest) else { return nil }
+        let box = Array(rest.dropFirst(bulletLength).prefix(4))
+        guard box.count == 4, box[0] == "[", box[2] == "]", box[3] == " " else { return nil }
+        return bulletLength + box.count
+    }
+
+    /// A numbered-list marker: plain (`12. `) or legal (`1.2 `, `1.2.3. `).
+    struct NumberMarker: Equatable {
+        /// The dot-separated numbers; a plain marker has exactly one.
+        var components: [Int]
+        /// Whether a dot follows the last number. Always true for a plain marker.
+        var hasTrailingDot: Bool
+
+        var isLegal: Bool { components.count > 1 }
+        /// The item's own number: the last component.
+        var number: Int { components.last ?? 1 }
+        /// The marker as written, including its trailing space.
+        var text: String { components.map(String.init).joined(separator: ".") + (hasTrailingDot ? ". " : " ") }
+        /// Length of `text`. It is all ASCII, so Characters and UTF-16 units agree.
+        var markerLength: Int { text.count }
+
+        /// The marker for the following item at the same level.
+        var next: NumberMarker {
+            NumberMarker(components: components.dropLast() + [number + 1], hasTrailingDot: hasTrailingDot)
         }
-        guard !digits.isEmpty, let value = Int(digits) else { return nil }
-        guard idx < rest.endIndex, rest[idx] == "." else { return nil }
-        idx = rest.index(after: idx)
-        guard idx < rest.endIndex, rest[idx] == " " else { return nil }
-        // digits + "." + " "
-        return (digits.count + 2, value)
+    }
+
+    /// Parses a numbered marker (`"12. "`, `"1.2 "`) at the start of `rest`; `nil` if there is none.
+    ///
+    /// Legal components must be 1–999 with no leading zero, which keeps decimals (`0.5`), `x.0`
+    /// versions and dotted dates (`12.21.2026`) at the start of a line from reading as list items.
+    static func numberMarker(_ rest: String) -> NumberMarker? {
+        guard let space = rest.firstIndex(of: " ") else { return nil }
+        var parts = rest[..<space].split(separator: ".", omittingEmptySubsequences: false)
+        let hasTrailingDot = parts.count > 1 && parts.last?.isEmpty == true
+        if hasTrailingDot { parts.removeLast() }
+        let isLegal = parts.count > 1
+        guard isLegal || hasTrailingDot else { return nil }
+
+        var components: [Int] = []
+        for part in parts {
+            // Nine digits is CommonMark's limit, and leaves room to count up without overflowing.
+            guard !part.isEmpty, part.count <= (isLegal ? 3 : 9),
+                  part.allSatisfy({ $0.isASCII && $0.isNumber }),
+                  let value = Int(part) else { return nil }
+            // Leading zeros would not survive a rewrite, so `01.` is only accepted as text.
+            guard String(value) == part, !isLegal || value > 0 else { return nil }
+            components.append(value)
+        }
+        return NumberMarker(components: components, hasTrailingDot: hasTrailingDot)
     }
 
     /// Whether `line` carries a bullet marker after its indentation.

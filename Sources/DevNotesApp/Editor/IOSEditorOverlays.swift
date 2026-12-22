@@ -138,8 +138,8 @@ final class IOSCurrentLineOverlay: UIView {
 }
 
 /// Draws a real full-width horizontal line across each Markdown thematic-break line (`---`, `***`,
-/// `___`), tracking the text view's layout + scroll offset like the line-number gutter does. The
-/// dashes stay editable underneath (dimmed by `MarkdownHighlighter`); this just paints the rule.
+/// `___`) except the caret's, tracking the text view's layout + scroll offset like the line-number
+/// gutter does. `MarkdownHighlighter` hides the dashes wherever the line is drawn.
 final class IOSThematicBreakOverlay: UIView {
     private weak var textView: UITextView?
     /// The DevStyle profile's `muted` colour.
@@ -169,6 +169,7 @@ final class IOSThematicBreakOverlay: UIView {
         let offsetY = textView.contentOffset.y
         let leftInset = textView.textContainerInset.left
         let rightInset = textView.textContainerInset.right
+        let caretLine = DevNotesCore.Markdown.lineRange(at: textView.selectedRange.location, in: ns)
         let documentStart = contentManager.documentRange.location
 
         // A 1-pt `.separator` hairline was effectively invisible, so `---` looked like it produced no
@@ -190,7 +191,7 @@ final class IOSThematicBreakOverlay: UIView {
             guard offset <= ns.length else { return true }
             let lineRange = ns.lineRange(for: NSRange(location: offset, length: 0))
             let line = ns.substring(with: lineRange).trimmingCharacters(in: .whitespacesAndNewlines)
-            guard DevNotesCore.Markdown.isThematicBreak(line) else { return true }
+            guard lineRange != caretLine, DevNotesCore.Markdown.isThematicBreak(line) else { return true }
 
             let path = UIBezierPath()
             path.lineWidth = 1.5

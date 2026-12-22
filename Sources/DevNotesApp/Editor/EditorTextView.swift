@@ -27,8 +27,8 @@ final class EditorTextView: NSTextView {
 
     /// Paints (behind the glyphs) the current-line band, then lets the text draw, then strokes a
     /// real full-width horizontal line across every Markdown thematic-break line (`---`, `***`,
-    /// `___`), so a rule *looks* like a rule while its characters stay editable. The dashes
-    /// themselves are dimmed by `MarkdownHighlighter`. The band is drawn first (and the view's own
+    /// `___`) except the caret's, so a rule *looks* like a rule while its characters stay editable.
+    /// `MarkdownHighlighter` hides the dashes wherever the line is drawn. The band is drawn first (and the view's own
     /// background is clear) so it sits under the text rather than covering it.
     override func draw(_ dirtyRect: NSRect) {
         drawCurrentLineHighlight(in: dirtyRect)
@@ -82,6 +82,7 @@ final class EditorTextView: NSTextView {
         guard ns.length > 0 else { return }
         let origin = textContainerOrigin
         let leftInset = textContainerInset.width
+        let caretLine = DevNotesCore.Markdown.lineRange(at: selectedRange().location, in: ns)
         let documentStart = contentManager.documentRange.location
 
         // A 1-pt `separatorColor` hairline was effectively invisible against the editor background,
@@ -105,7 +106,7 @@ final class EditorTextView: NSTextView {
                     let lineRange = ns.lineRange(for: NSRange(location: offset, length: 0))
                     let line = ns.substring(with: lineRange)
                         .trimmingCharacters(in: .whitespacesAndNewlines)
-                    if DevNotesCore.Markdown.isThematicBreak(line) {
+                    if lineRange != caretLine, DevNotesCore.Markdown.isThematicBreak(line) {
                         let path = NSBezierPath()
                         path.lineWidth = 1.5
                         path.move(to: NSPoint(x: leftInset, y: y.rounded() + 0.5))

@@ -93,12 +93,16 @@ public struct OutlineEngine: Sendable {
     /// A **caret** indent also carries the line's nested descendants: the immediately following
     /// lines that are indented deeper than the caret's line move with it, so indenting a bullet
     /// shifts its whole sub-list rather than orphaning the children a level to the left.
+    ///
+    /// Ordered lists are re-sequenced around the shifted lines (see `ListRenumberer`): a newly
+    /// nested item starts its own numbering, and the list it left closes the gap.
     public func indent(text: String, selection: TextSelection) -> TextEdit {
         guard selection.isCaret else {
-            return applyPrefixOp(text: text, selection: selection) { _, line in
+            let edit = applyPrefixOp(text: text, selection: selection) { _, line in
                 if line.isEmpty { return (line, 0) }
                 return (indentUnit + line, TextModel.utf16Length(indentUnit))
             }
+            return renumberShiftedLines(edit, original: text, selection: selection)
         }
         return indentSubtree(text: text, selection: selection)
     }
@@ -125,13 +129,41 @@ public struct OutlineEngine: Sendable {
         let newModel = TextModel(lines: newLines)
         let column = selection.location - model.lineStart(caretLine)
         let newLocation = newModel.lineStart(caretLine) + column + TextModel.utf16Length(indentUnit)
-        return TextEdit(text: newModel.text, selection: .caret(newLocation))
+        let edit = TextEdit(text: newModel.text, selection: .caret(newLocation))
+        return renumberShiftedLines(edit, original: text, selection: selection)
+    }
+
+    /// Re-sequences the ordered lists around lines that were just indented or outdented. `selection`
+    /// is the one the command was given; the edit's own selection is carried across the rewrite.
+    private func renumberShiftedLines(_ edit: TextEdit, original: String, selection: TextSelection) -> TextEdit {
+        guard edit.text != original else { return edit }
+        let before = TextModel(original)
+        let shifted = TextModel(edit.text)
+        let touched = before.lineRange(for: selection)
+        let (lines, changes) = ListRenumberer.renumber(lines: shifted.lines, touching: touched, original: before.lines)
+        guard !changes.isEmpty else { return edit }
+        let model = TextModel(lines: lines)
+        guard selection.isCaret else {
+            return TextEdit(text: model.text, selection: model.selectionCovering(touched))
+        }
+        let line = touched.lowerBound
+        let column = edit.selection.location - shifted.lineStart(line)
+        return TextEdit(text: model.text, selection: .caret(model.lineStart(line) + mapColumn(column, across: changes[line])))
+    }
+
+    /// Carries a caret column across a marker rewrite. A caret inside the old marker stays put
+    /// unless the marker shrank past it.
+    private func mapColumn(_ column: Int, across change: ListRenumberer.Change?) -> Int {
+        guard let change else { return column }
+        if column >= change.bodyStart { return column + change.delta }
+        return min(column, change.bodyStart + change.delta)
     }
 
     /// Removes one indentation level from the start of each touched line: a leading tab, or up
     /// to `indentWidth` leading spaces. Lines with no leading whitespace are unchanged.
+    /// Ordered lists are re-sequenced around the shifted lines, as for `indent`.
     public func outdent(text: String, selection: TextSelection) -> TextEdit {
-        applyPrefixOp(text: text, selection: selection) { _, line in
+        let edit = applyPrefixOp(text: text, selection: selection) { _, line in
             guard let first = line.first else { return (line, 0) }
             if first == "\t" {
                 return (String(line.dropFirst()), -TextModel.utf16Length("\t"))
@@ -147,6 +179,7 @@ public struct OutlineEngine: Sendable {
             }
             return (line, 0)
         }
+        return renumberShiftedLines(edit, original: text, selection: selection)
     }
 
     // MARK: - Move line up / down
@@ -263,7 +296,9 @@ public struct OutlineEngine: Sendable {
 
     // MARK: - List continuation on Enter
 
-    /// Inserts a newline, continuing a list marker when the caret's line is a list item.
+    /// Inserts a newline, continuing a list marker when the caret's line is a list item. A task
+    /// (`- [ ] ` or `- [x] `) continues as a new unticked task, and an ordered item takes the next
+    /// number, moving any items after it along.
     /// On an **empty** list item (marker with no text) a caret Enter exits the list, clearing
     /// the marker instead of adding another. Any selected range is replaced by the newline.
     public func insertNewline(text: String, selection: TextSelection) -> TextEdit {
@@ -274,14 +309,21 @@ public struct OutlineEngine: Sendable {
         let (indent, rest) = LinePrefix.splitIndent(line)
 
         var newMarker = ""
-        var emptyListItem = false
-        if let bulletLen = LinePrefix.bulletMarkerLength(rest) {
-            emptyListItem = String(rest.dropFirst(bulletLen)).isEmpty
+        var markerLength = 0
+        var isOrdered = false
+        if let taskLength = LinePrefix.taskMarkerLength(rest) {
+            markerLength = taskLength
+            newMarker = indent + "- [ ] "
+        } else if let bulletLength = LinePrefix.bulletMarkerLength(rest) {
+            markerLength = bulletLength
             newMarker = indent + "- "
         } else if let number = LinePrefix.numberMarker(rest) {
-            emptyListItem = String(rest.dropFirst(number.markerLength)).isEmpty
-            newMarker = indent + "\(number.number + 1). "
+            markerLength = number.markerLength
+            isOrdered = true
+            let isLazy = ListRenumberer.isLazyItem(lines: model.lines, line: lineIndex)
+            newMarker = indent + (isLazy ? number : number.next).text
         }
+        let emptyListItem = markerLength > 0 && rest.count == markerLength
 
         // Empty list item + caret Enter => exit the list by clearing the current line.
         if emptyListItem, selection.isCaret {
@@ -291,10 +333,30 @@ public struct OutlineEngine: Sendable {
             return TextEdit(text: newText, selection: .caret(lineStart))
         }
 
+        // A caret in front of the item's text pushes the item down without adding another marker.
+        let bodyStart = TextModel.utf16Length(indent) + markerLength
+        if markerLength > 0, selection.location - model.lineStart(lineIndex) < bodyStart {
+            newMarker = ""
+            isOrdered = false
+        }
+
         let insertion = "\n" + newMarker
         let newText = ns.substring(to: selection.location) + insertion + ns.substring(from: selection.end)
         let caret = selection.location + TextModel.utf16Length(insertion)
-        return TextEdit(text: newText, selection: .caret(caret))
+        let edit = TextEdit(text: newText, selection: .caret(caret))
+        return isOrdered ? renumberAfterInsertion(edit, newLine: lineIndex + 1) : edit
+    }
+
+    /// Re-sequences an ordered list after Return added an item at `newLine`. Adding to the end of a
+    /// list disturbs nothing, so it leaves the existing markers alone.
+    private func renumberAfterInsertion(_ edit: TextEdit, newLine: Int) -> TextEdit {
+        let model = TextModel(edit.text)
+        guard newLine + 1 < model.lines.count, ListRenumberer.isListItem(model.lines[newLine + 1]) else { return edit }
+        let (lines, changes) = ListRenumberer.renumber(lines: model.lines, touching: newLine ... newLine)
+        let newModel = TextModel(lines: lines)
+        let column = edit.selection.location - model.lineStart(newLine)
+        let caret = newModel.lineStart(newLine) + mapColumn(column, across: changes[newLine])
+        return TextEdit(text: newModel.text, selection: .caret(caret))
     }
 
     // MARK: - Shared prefix-edit driver

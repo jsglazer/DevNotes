@@ -151,7 +151,7 @@ struct MarkdownTextViewRepresentable: UIViewRepresentable {
         // Skip the syntax pass when the delegate callbacks already highlighted this exact
         // text/style — otherwise every keystroke runs the highlighter twice.
         if context.coordinator.tracker.needsHighlight(text: textView.text, style: style) {
-            MarkdownHighlighter(style: style, palette: palette, zoom: CGFloat(zoom)).apply(to: textView.textStorage)
+            context.coordinator.highlighter(for: textView).apply(to: textView.textStorage)
             context.coordinator.tracker.didHighlight(text: textView.text, style: style)
         }
         context.coordinator.applySimilarHighlight(matches: similarMatches, color: similarHighlightColor)
@@ -378,7 +378,7 @@ struct MarkdownTextViewRepresentable: UIViewRepresentable {
             // Storage-level edits bypass `textViewDidChange`, so do its work here, scoped to the
             // paragraphs the replacement touched.
             let recolour = NSRange(location: change.range.location, length: (change.replacement as NSString).length)
-            MarkdownHighlighter(style: parent.style, palette: parent.palette, zoom: CGFloat(parent.zoom)).apply(to: textView.textStorage, editedRange: recolour)
+            highlighter(for: textView).apply(to: textView.textStorage, editedRange: recolour)
             tracker.didHighlight(text: textView.text, style: parent.style)
             parent.text = textView.text
             parent.selection = edit.selection
@@ -413,12 +413,40 @@ struct MarkdownTextViewRepresentable: UIViewRepresentable {
             let editedRange = pendingEditRange
             pendingEditRange = nil
             let offset = textView.contentOffset
-            MarkdownHighlighter(style: parent.style, palette: parent.palette, zoom: CGFloat(parent.zoom)).apply(to: textView.textStorage, editedRange: editedRange)
+            highlighter(for: textView).apply(to: textView.textStorage, editedRange: editedRange)
             tracker.didHighlight(text: textView.text, style: parent.style)
+            restyleRules(in: textView)
             if textView.contentOffset != offset {
                 textView.setContentOffset(offset, animated: false)
             }
             container?.refreshOverlays()
+        }
+
+        /// The syntax pass for the current settings and caret.
+        @MainActor
+        func highlighter(for textView: UITextView) -> MarkdownHighlighter {
+            MarkdownHighlighter(
+                style: parent.style,
+                palette: parent.palette,
+                zoom: CGFloat(parent.zoom),
+                caret: textView.selectedRange.location
+            )
+        }
+
+        /// Shows a horizontal rule's dashes when the caret arrives on its line and hides them again
+        /// when it leaves. Does nothing for every other caret move.
+        @MainActor
+        private func restyleRules(in textView: UITextView) {
+            // Mid-edit the storage and selection can disagree; `textViewDidChange` finishes the job.
+            guard pendingEditRange == nil, textView.markedTextRange == nil else { return }
+            let highlighter = highlighter(for: textView)
+            let ranges = highlighter.rulesToRestyle(in: textView.textStorage)
+            guard ranges.isEmpty == false else { return }
+            let offset = textView.contentOffset
+            for range in ranges { highlighter.apply(to: textView.textStorage, editedRange: range) }
+            if textView.contentOffset != offset {
+                textView.setContentOffset(offset, animated: false)
+            }
         }
 
         func textViewDidChangeSelection(_ textView: UITextView) {
@@ -426,6 +454,7 @@ struct MarkdownTextViewRepresentable: UIViewRepresentable {
             let reported = DevNotesCore.TextSelection(location: range.location, length: range.length)
             tracker.lastReportedSelection = reported
             parent.selection = reported
+            restyleRules(in: textView)
             // Move the current-line band to the caret's new line.
             container?.refreshOverlays()
         }
