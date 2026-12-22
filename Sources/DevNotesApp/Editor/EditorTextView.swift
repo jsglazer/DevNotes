@@ -18,6 +18,9 @@ final class EditorTextView: NSTextView {
     /// Colour of the line drawn over thematic breaks (`---`): the DevStyle profile's `muted`.
     var ruleColor: NSColor = .secondaryLabelColor
 
+    /// Fill behind the bracket pair touching the caret: the DevStyle profile's `matching-bracket`.
+    var matchingBracketColor: NSColor = .clear
+
     override func keyDown(with event: NSEvent) {
         if let chord = DevNotesCore.KeyChord(macEvent: event), onKeyChord?(chord) == true {
             return
@@ -32,6 +35,7 @@ final class EditorTextView: NSTextView {
     /// background is clear) so it sits under the text rather than covering it.
     override func draw(_ dirtyRect: NSRect) {
         drawCurrentLineHighlight(in: dirtyRect)
+        drawMatchingBrackets()
         super.draw(dirtyRect)
         drawThematicBreaks(in: dirtyRect)
     }
@@ -70,6 +74,15 @@ final class EditorTextView: NSTextView {
             let rect = NSRect(x: 0, y: frame.minY + origin.y, width: bounds.width, height: frame.height)
             NSBezierPath(rect: rect).fill()
             return true
+        }
+    }
+
+    private func drawMatchingBrackets() {
+        guard let layoutManager = textLayoutManager else { return }
+        let origin = textContainerOrigin
+        matchingBracketColor.setFill()
+        for rect in BracketHighlight.rects(text: string, selection: selectedRange(), layoutManager: layoutManager) {
+            NSBezierPath(roundedRect: rect.offsetBy(dx: origin.x, dy: origin.y), xRadius: 2, yRadius: 2).fill()
         }
     }
 

@@ -23,6 +23,8 @@ public enum EditorRole: String, CaseIterable, Sendable {
     case quote
     case link
     case rule
+    case matchingBracket
+    case unclosedBracket
 }
 
 /// SwiftUI surfaces around the editor (sidebar, outline, bars, merge view).
@@ -58,7 +60,9 @@ public enum DevStyleMapping {
         .code: "syn-code",
         .quote: "syn-quote",
         .link: "syn-link",
-        .rule: "muted"
+        .rule: "muted",
+        .matchingBracket: "matching-bracket",
+        .unclosedBracket: "syn-error"
     ]
 
     /// DevStyle token for each surface role.

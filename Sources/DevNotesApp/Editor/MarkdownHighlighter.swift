@@ -171,6 +171,15 @@ struct MarkdownHighlighter {
         applyRegex(Self.linkPattern, in: ns, range: full, storage: storage) { match in
             storage.addAttribute(.foregroundColor, value: palette[.link], range: match.range(at: 1))
         }
+        // Opening brackets never closed on their line. The underline keeps them visible where the
+        // error colour alone would blend in (the Default profile's level-1 headings are red too).
+        for offset in BracketMatcher.unclosed(in: ns, range: full) {
+            storage.addAttributes([
+                .foregroundColor: palette[.unclosedBracket],
+                .underlineColor: palette[.unclosedBracket],
+                .underlineStyle: NSUnderlineStyle.thick.rawValue
+            ], range: NSRange(location: offset, length: 1))
+        }
         // Thematic break (`---`, `***`, `___`) — hide the characters so only the drawn rule shows,
         // except on the caret's line, where they show dimmed and no rule is drawn. Runs last so the
         // bullet and emphasis passes can't re-colour a `- - -` or `***`.

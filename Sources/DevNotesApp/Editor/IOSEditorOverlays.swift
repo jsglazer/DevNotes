@@ -11,6 +11,8 @@ final class EditorContainerView: UIView {
     let ruleOverlay: IOSThematicBreakOverlay
     /// Underlay (behind the clear-backed text view) that fills the caret's line with a band.
     let currentLineView: IOSCurrentLineOverlay
+    /// Underlay that highlights the bracket pair touching the caret.
+    let bracketView: IOSMatchingBracketOverlay
     private let gutterWidth: CGFloat = 40
     /// Called after each layout pass so the coordinator can re-measure the keyboard overlap
     /// against the view's LIVE frame (SwiftUI may resize the editor after the keyboard shows).
@@ -33,6 +35,7 @@ final class EditorContainerView: UIView {
             textView.tintColor = palette[.cursor]
             gutter.palette = palette
             ruleOverlay.ruleColor = palette[.rule]
+            bracketView.color = palette[.matchingBracket]
             refreshOverlays()
         }
     }
@@ -52,10 +55,13 @@ final class EditorContainerView: UIView {
         self.gutter = IOSLineNumberGutter(textView: textView)
         self.ruleOverlay = IOSThematicBreakOverlay(textView: textView)
         self.currentLineView = IOSCurrentLineOverlay(textView: textView)
+        self.bracketView = IOSMatchingBracketOverlay(textView: textView)
+        bracketView.color = palette[.matchingBracket]
         super.init(frame: .zero)
-        // Order matters: the current-line band sits UNDER the (clear) text view; the rule + gutter
-        // sit over it.
+        // Order matters: the current-line band and bracket highlight sit UNDER the (clear) text
+        // view; the rule + gutter sit over it.
         addSubview(currentLineView)
+        addSubview(bracketView)
         addSubview(textView)
         addSubview(ruleOverlay)
         addSubview(gutter)
@@ -71,6 +77,7 @@ final class EditorContainerView: UIView {
         gutter.setNeedsDisplay()
         ruleOverlay.setNeedsDisplay()
         currentLineView.setNeedsDisplay()
+        bracketView.setNeedsDisplay()
     }
 
     override func layoutSubviews() {
@@ -78,6 +85,7 @@ final class EditorContainerView: UIView {
         textView.frame = bounds
         ruleOverlay.frame = bounds
         currentLineView.frame = bounds
+        bracketView.frame = bounds
         gutter.frame = CGRect(x: 0, y: 0, width: gutterWidth, height: bounds.height)
         refreshOverlays()
         onLayout?()
@@ -133,6 +141,40 @@ final class IOSCurrentLineOverlay: UIView {
             let bandRect = CGRect(x: 0, y: frame.minY + insetTop - offsetY, width: bounds.width, height: frame.height)
             UIRectFill(bandRect)
             return true
+        }
+    }
+}
+
+/// Highlights the bracket pair touching the caret, tracking the text view's layout + scroll offset.
+/// A non-interactive underlay like `IOSCurrentLineOverlay`.
+final class IOSMatchingBracketOverlay: UIView {
+    private weak var textView: UITextView?
+    /// The DevStyle profile's `matching-bracket` colour.
+    var color: UIColor = .clear
+
+    init(textView: UITextView) {
+        self.textView = textView
+        super.init(frame: .zero)
+        backgroundColor = .clear
+        isUserInteractionEnabled = false
+        contentMode = .redraw
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func draw(_ rect: CGRect) {
+        guard let textView, let layoutManager = textView.textLayoutManager else { return }
+        let dx = textView.textContainerInset.left - textView.contentOffset.x
+        let dy = textView.textContainerInset.top - textView.contentOffset.y
+        color.setFill()
+        let rects = BracketHighlight.rects(
+            text: textView.text,
+            selection: textView.selectedRange,
+            layoutManager: layoutManager
+        )
+        for rect in rects {
+            UIBezierPath(roundedRect: rect.offsetBy(dx: dx, dy: dy), cornerRadius: 2).fill()
         }
     }
 }

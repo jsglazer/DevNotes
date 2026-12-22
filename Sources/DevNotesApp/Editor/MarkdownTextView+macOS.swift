@@ -125,6 +125,7 @@ struct MarkdownTextViewRepresentable: NSViewRepresentable {
             textView.insertionPointColor = palette[.cursor]
             textView.selectedTextAttributes = [.backgroundColor: palette[.selection]]
             textView.ruleColor = palette[.rule]
+            textView.matchingBracketColor = palette[.matchingBracket]
             context.coordinator.gutter?.palette = palette
             textView.needsDisplay = true
         }
@@ -560,8 +561,8 @@ struct MarkdownTextViewRepresentable: NSViewRepresentable {
             tracker.lastReportedSelection = reported
             parent.selection = reported
             restyleRules(in: textView)
-            // Repaint so the current-line band follows the caret to its new line.
-            if parent.currentLineHighlight != nil { textView.needsDisplay = true }
+            // Repaint so the current-line band and the matching-bracket highlight follow the caret.
+            textView.needsDisplay = true
         }
     }
 }
